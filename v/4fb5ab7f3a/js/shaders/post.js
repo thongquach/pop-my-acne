@@ -22,8 +22,8 @@ uniform float uFocusY;
 uniform float uFocusW;
 uniform float uEdgeAA;
 uniform int uDropN;
-uniform vec4 uDrops[8];
-uniform vec3 uDropTint[8];
+uniform vec4 uDrops[14];
+uniform vec3 uDropTint[14];
 #ifndef QUALITY
 #define QUALITY 2
 #endif
@@ -54,15 +54,18 @@ void main(){
 vec2 uv = vUv;
 float aspect = uRes.x / uRes.y;
 vec3 tint = vec3(0.); float tintA = 0., hl = 0., lensBlur = 0., rimD = 0.;
-float F = 0., FW = 0.; vec2 D = vec2(0.);
-for (int i = 0; i < 8; i++) {
+float F = 0., FW = 0., body = 0.; vec3 gooC = vec3(0.), gooN = vec3(0., 0., 1.); vec2 D = vec2(0.);
+for (int i = 0; i < 14; i++) {
 if (i >= uDropN) break;
 vec4 d = uDrops[i];
 if (d.w <= 0.001) continue;
 vec2 q = (vUv - d.xy) * vec2(aspect, 1.) / d.z;
 q.y *= 0.82 + 0.36 * step(0., -q.y);
 float an = atan(q.y, q.x), sd = float(i) * 1.7;
-float r = length(q) / (1.0 + 0.14 * sin(an * 3.0 + sd) + 0.07 * sin(an * 5.0 + sd * 2.3));
+float big = smoothstep(0.022, 0.050, d.z);
+q.x *= 1.0 + 0.30 * big * clamp(q.y, -0.6, 1.0);
+float fing = pow(0.5 + 0.5 * sin(an * 4.0 + sd * 2.1 + 1.3 * sin(an * 2.0 + sd)), 3.0);
+float r = length(q) / (1.0 - 0.20 * big + 0.05 * sin(an * 2.0 + sd) + big * (0.34 * fing + 0.07 * sin(an * 7.0 + sd * 2.3) + 0.04 * sin(an * 13.0 - sd)));
 if (r < 1.0) {
 float f = 1.0 - r * r; f *= f;
 F += f; FW += f * d.w; D += q * d.z * f; tint += uDropTint[i] * f;
@@ -76,6 +79,11 @@ uv -= D / F * (0.55 - 0.35 * lensN) * 1.3 * m / vec2(aspect, 1.);
 tint = tint / F * m; tintA = m * (0.15 + 0.10 * (1.0 - lensN));
 hl += w * smoothstep(0.05, 0.13, F) * (1.0 - smoothstep(0.13, 0.30, F)) * 0.10 * step(D.y, 0.0);
 lensBlur = m * 1.6;
+body = smoothstep(0.10, 0.42, F) * w;
+gooC = tint / max(m, 1e-3);
+vec2 lp = vUv * vec2(aspect, 1.) * 95.0;
+vec2 lump = vec2(sin(lp.x + 1.7 * sin(lp.y * 0.8)), cos(lp.y * 1.1 + 1.5 * sin(lp.x * 0.9))) * 0.20 + vec2(sin(lp.y * 2.3 + lp.x), cos(lp.x * 2.1 - lp.y)) * 0.09;
+gooN = normalize(vec3(D / F * 30.0 * (1.0 - 0.45 * lensN) + lump * body, 0.34 + 0.75 * lensN));
 rimD = w * smoothstep(0.02, 0.25, F) * (1.0 - smoothstep(0.25, 0.60, F));
 }
 vec3 col; float radPx = 0.0;
@@ -108,6 +116,12 @@ col += glow * vec3(0.16, 0.10, 0.07);
 col = mix(col, col * mix(vec3(0.92), tint / max(tintA, 1e-3) * 0.50, 0.55) + tint * 0.035, clamp(tintA, 0., 1.));
 col *= 1.0 - 0.08 * rimD;
 col += hl * vec3(1.2, 1.15, 1.0);
+if (body > 0.002) {
+vec3 L = normalize(vec3(-0.45, 0.62, 0.64));
+float dif = 0.5 + 0.5 * dot(gooN, L), sp = pow(max(dot(gooN, normalize(L + vec3(0., 0., 1.))), 0.), 60.0);
+vec3 goo = gooC * (0.72 + 1.45 * dif * dif) * mix(vec3(1.06, 0.80, 0.66), vec3(1.0, 0.98, 0.94), smoothstep(0.25, 0.85, dif)) + vec3(1.0, 0.98, 0.94) * sp * 3.0;
+col = mix(col, goo, body * 0.94);
+}
 col *= 1.0 + uFlash * 0.6;
 float vg = 1.0 / (1.0 + cr * 1.15); vg *= vg;
 col *= mix(vg, 1.0, 0.10) * (1.0 - 0.25 * smoothstep(0.30, 0.62, cr));

@@ -87,10 +87,10 @@ if (spec.boss && !counts.boil) counts.boil = 1;
 const out = [], taken = [];
 const place = (type, bounds, opts) => {
 const cls = lesionClass(type); if (!cls) return null;
-const size = clamp(scale * (opts && opts.size || rng.range(0.9, 1.12)), 0.6, 1.5);
-const f = cls.footprint * Math.max(1, size);
-for (let tries = 0; tries < 500; tries++) {
-const pad = tries > 300 ? 0.12 : 0.35;
+const want = clamp(scale * (opts && opts.size || rng.range(0.9, 1.12)), 0.6, type === 'boil' || type === 'filaments' ? 1.2 : type === 'cyst' ? 1.45 : 2.0) * (type === 'blackhead' && scale > 1 ? 1.2 : 1);
+for (let tries = 0; tries < 900; tries++) {
+const size = tries < 300 ? want : Math.min(want, want + (0.9 - want) * Math.min(1, (tries - 300) / 400)), f = cls.footprint * Math.max(1, size);
+const pad = tries > 200 ? 0.12 : 0.35;
 const x = rng.range(bounds[0] + f * 0.4, bounds[1] - f * 0.4), y = rng.range(bounds[2] + f * 0.4, bounds[3] - f * 0.4);
 if (taken.some(t => Math.hypot(t.x - x, t.y - y) < t.f + f + pad)) continue;
 taken.push({ x, y, f });

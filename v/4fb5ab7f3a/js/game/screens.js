@@ -1,3 +1,4 @@
+import { coffeeHTML } from '../coffee.js';
 import { CONFIG } from '../config.js';
 import { LESIONS, LESION_ORDER, TOOLS, TOOL_ORDER, UPGRADES, GLOVES, LIGHTS, SKINS, TIPS, fmtMl, fmtInt, todayKey } from './data.js';
 import { campaignSpec } from './levels.js';
@@ -100,6 +101,7 @@ return `${head(mood, `${spec.client.name} · ${spec.zoneName}`, false)}
     ${res.biggest && !res.idle && res.biggest.ml > 0 ? `<figure class="biggest">${shot ? `<img src="${shot}" alt="Ảnh chụp cú nặn lớn nhất" width="72" height="72">` : `<span class="noshot">${ICON.drop}</span>`}<figcaption><small>Cú nặn đỉnh nhất</small><b>${res.biggest.name}</b><em>${fmtMl(res.biggest.ml)} ml ${res.worm > 1 ? `· sâu ${fmtMl(res.worm)} mm` : ''}</em></figcaption></figure>` : ''}
     ${streak ? `<p class="note streakline">${ICON.flame}<span>Chuỗi “Khách hôm nay”: <b>${streak.days} ngày</b>${streak.bonus ? ` · thưởng thêm +${streak.bonus} xu` : ''}</span></p>` : ''}
     ${res.borrowed.length && !res.idle ? `<p class="note">Mượn ${res.borrowed.map(id => TOOLS[id].name.toLowerCase()).join(', ')}: tiền công −20%.</p>` : ''}
+    ${res.stars >= 3 && !CONFIG.admin ? `<button class="coffeelink" data-act="coffee">Nặn đã tay chưa? <b>Mời mình ly cà phê ☕</b></button>` : ''}
   </div>
   <footer class="sheet-foot">
     <div class="payout"><span>Tiền công</span><span class="coin">${ICON.coin}<b>+<u data-count="${res.coins}" data-fmt="int" data-delay="650" data-dur="750">0</u></b></span></div>
@@ -140,6 +142,7 @@ return `${head(inGame ? 'Tạm dừng' : 'Cài đặt', inGame && game.spec ? `$
     ${toggle('reduceMotion', 'Giảm chuyển động', st.reduceMotion, 'Tắt rung màn hình, quay chậm và chớp sáng')}
     <div class="field col"><span>Chất lượng hình ảnh</span>${seg('quality', st.quality, [['auto', 'Tự động'], ['high', 'Cao'], ['medium', 'Vừa'], ['low', 'Thấp']])}</div>
     <div class="field"><span>Ngôn ngữ</span><em>Tiếng Việt</em></div>
+    ${inGame ? '' : `<div class="field"><span>Mời mình ly cà phê ☕<small>Game miễn phí, ủng hộ tuỳ tâm</small></span><button class="btn" data-act="coffee">Mời</button></div>`}
     ${inGame ? '' : `<button class="btn danger wide" data-act="wipeSave" data-arg="${game.confirmWipe ? 'yes' : ''}">${game.confirmWipe ? 'Bấm lần nữa để xoá sạch tiến trình' : 'Xoá tiến trình và chơi lại từ đầu'}</button>`}
   </div>
   <footer class="sheet-foot">
@@ -216,4 +219,4 @@ return `${head('Sổ tay mụn', `Đã gặp ${seen}/${LESION_ORDER.length} lo�
     <ul class="entries">${tiles}</ul>
   </div>`;
 }
-export const SCREENS = { intro, result, pause, shop, book, ach };
+export const SCREENS = { intro, result, pause, shop, book, ach, coffee: () => coffeeHTML(head) };

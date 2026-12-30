@@ -19,6 +19,7 @@ import { Tutorial } from './game/tutorial.js';
 import { Guide } from './game/guide.js';
 import * as C from './game/compat.js';
 import { bindMobile } from './mobile.js';
+import { bindCoffee } from './coffee.js';
 import { initAdmin } from './admin.js';
 const canvas = document.getElementById('view');
 const STEP = 1 / 60;
@@ -423,6 +424,7 @@ settings() { C.unlockAudio(game); ui('open'); game.confirmWipe = false; game.hud
 shop(tab) { C.unlockAudio(game); ui('open'); game.hud.openSheet('shop', { tab: typeof tab === 'string' && tab ? tab : 'tools' }); },
 shopTab(tab) { ui('tap'); game.hud.openSheet('shop', { tab }, true); },
 book() { C.unlockAudio(game); ui('open'); game.hud.openSheet('book', {}); },
+coffee() { ui('open'); game.hud.openSheet('coffee', {}); },
 ach() { C.unlockAudio(game); ui('open'); game.hud.openSheet('ach', {}); },
 asmr(arg) {
 const on = arg === 'on' ? true : arg === 'off' ? false : !game.asmr;
@@ -516,13 +518,13 @@ if (arg !== 'yes') { game.confirmWipe = true; game.hud.rerender(); return; }
 game.confirmWipe = false;
 const keep = save.settings;
 for (const k of Object.keys(save)) delete save[k];
-Object.assign(save, defaultSave(), { settings: keep });
+Object.assign(save, defaultSave(), { settings: keep, wiped: Date.now() });
 game.persist(); storeSession(null); stored = null; game.spec = null;
 applySettings(); applyLook(); showTitle(); game.hud.toast('Đã xoá tiến trình. Chào mừng trở lại từ đầu!', 'good');
 },
 };
 game.hud = new Hud(game);
-bindMobile(game);
+bindMobile(game); bindCoffee(game);
 game.guide = new Guide(game);
 applySettings(true); applyLook();
 function step(h) {

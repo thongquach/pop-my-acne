@@ -96,7 +96,11 @@ try {
 const types = {};
 for (const t in spec.counts) { const real = have.has(t) ? t : LESION_FALLBACK[t]; if (real && have.has(real)) types[real] = (types[real] || 0) + spec.counts[t]; }
 const hero = types.whitehead ? 'whitehead' : types.pustule ? 'pustule' : undefined;
-const des = Lesions.generateLesions(makeRng(spec.seed), { types, bounds: b, hero: spec.tight ? undefined : hero, boss: false, decor: 0, difficulty: clamp((spec.n || 6) / 14, 0, 1) });
+const all = Object.values(types).reduce((a, v) => a + v, 0); let des = null;
+for (const sizeScale of spec.tight ? [1.3, 1.1, 1] : [1.75, 1.6, 1.45, 1.3, 1.15, 1]) {
+des = Lesions.generateLesions(makeRng(spec.seed), { types: { ...types }, bounds: b, hero: spec.tight ? undefined : hero, boss: false, decor: 0, sizeScale, difficulty: clamp((spec.n || 6) / 14, 0, 1) });
+if (!Array.isArray(des) || des.length >= all) break;
+}
 if (Array.isArray(des) && des.length && des.every(d => d && typeof d.type === 'string' && isFinite(d.x) && isFinite(d.y))) {
 const lesions = [], taken = [];
 des.forEach((d, k) => {
@@ -105,7 +109,7 @@ if (ctx.deform.prims.length + cost > maxPrims - 2) return;
 const p0 = ctx.deform.prims.length;
 const l = Lesions.createLesion(d.type, ctx, lesions.length + 1, d.x, d.y, perLesionRng(k), d.opts);
 l._prims = ctx.deform.prims.slice(p0); l.want = d.type;
-lesions.push(l); taken.push({ x: d.x, y: d.y, f: (LESIONS[d.type]?.foot || 0.7) });
+lesions.push(l); taken.push({ x: d.x, y: d.y, f: (LESIONS[d.type]?.foot || 0.7) * Math.max(1, d.size || 1) });
 });
 decorate(ctx, makeRng(spec.seed ^ 0xdec0), taken, spec.zone, maxPrims - ctx.deform.prims.length - 4, Prim);
 return { lesions, via: 'generateLesions' };

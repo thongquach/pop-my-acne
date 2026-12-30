@@ -3,6 +3,7 @@ export const SAVE_VERSION = 1;
 export function defaultSave() {
 return {
 v: SAVE_VERSION, t: 0,
+wiped: 0,
 coins: 0,
 level: 1,
 stars: {}, best: {},
@@ -62,18 +63,38 @@ try { const txt = localStorage.getItem(key); return txt ? JSON.parse(txt) : null
 function write(key, obj) {
 try { if (obj == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(obj)); return true; } catch (_) { return false; }
 }
+const known = new Map();
+const note = (s) => known.set(CONFIG.saveKey, { t: s.t, settings: JSON.stringify(s.settings), equip: JSON.stringify(s.equip) });
+const maxMap = (a, b) => { for (const k in b) if (typeof b[k] === 'number') a[k] = Math.max(a[k] || 0, b[k]); };
+export function absorbSave(save, other, base) {
+if (other.wiped > save.wiped) { Object.assign(save, other); return; }
+if (save.wiped > other.wiped) return;
+save.level = Math.max(save.level, other.level); save.coins = Math.max(save.coins, other.coins);
+for (const k of ['stars', 'best', 'upg', 'ach', 'zen']) maxMap(save[k], other[k]);
+maxMap(save.book.seen, other.book.seen); maxMap(save.book.records, other.book.records);
+for (const k in save.owned) for (const id of other.owned[k]) if (!save.owned[k].includes(id)) save.owned[k].push(id);
+if (other.daily.date > save.daily.date) Object.assign(save.daily, other.daily);
+else if (other.daily.date === save.daily.date) maxMap(save.daily, { stars: other.daily.stars, streak: other.daily.streak });
+save.tutorial.done = save.tutorial.done || other.tutorial.done;
+for (const k of ['settings', 'equip']) if (base && base[k] === JSON.stringify(save[k])) Object.assign(save[k], other[k]);
+}
 export function loadSave(hot) {
 const stored = CONFIG.fresh ? null : read(CONFIG.saveKey);
 const a = stored && stored.v === SAVE_VERSION ? stored : null;
 const b = hot && hot.save && hot.save.v === SAVE_VERSION ? hot.save : null;
-return sanitizeSave(a && b ? ((b.t || 0) >= (a.t || 0) ? b : a) : (b || a));
+const save = sanitizeSave(a && b ? ((b.t || 0) >= (a.t || 0) ? b : a) : (b || a));
+if (a) note(sanitizeSave(a));
+return save;
 }
 export function storeSave(save) {
-save.t = Date.now();
-if (CONFIG.fresh) return false;
+if (CONFIG.fresh) { save.t = Date.now(); return false; }
+const cur = read(CONFIG.saveKey), base = known.get(CONFIG.saveKey);
+if (cur && cur.v === SAVE_VERSION && (!base || cur.t !== base.t)) absorbSave(save, sanitizeSave(cur), base);
+save.t = Math.max(Date.now(), base ? base.t + 1 : 0);
+note(save);
 return write(CONFIG.saveKey, save);
 }
-export function validSession(raw, maxAgeMs = 12 * 3600e3) {
+export function validSession(raw, maxAgeMs = 7 * 24 * 3600e3) {
 if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
 const int = (v, lo, hi) => typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= lo && v <= hi;
 const out = { ...raw };

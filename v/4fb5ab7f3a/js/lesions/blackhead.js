@@ -17,7 +17,7 @@ stick: 0.42, speed: 1.25, visc: 1, snags: [1, 2.6], lurch: [0.05, 0.14], red: 0.
 constructor(ctx, id, x, y, rng, opts) {
 super(ctx, id, x, y, rng, opts);
 const D = Object.assign({}, this.constructor.def, this.opts.def), sz = this.size;
-const t = this.t = Object.assign({}, D, { plugR: pick(rng, D.plugR, sz), total: pick(rng, D.total, sz), snags: Math.floor(pick(rng, D.snags)) });
+const t = this.t = Object.assign({}, D, { plugR: pick(rng, D.plugR, sz), total: pick(rng, D.total, sz > 1 ? 1 + (sz - 1) * 0.25 : sz), snags: Math.floor(pick(rng, D.snags)) });
 this.plugR = t.plugR; this.total = t.total;
 this.r = t.R * Math.max(1, sz); this.visc = t.visc; this.depth = 0.5; this.inflam = t.red;
 const p = this.prim = this.addPrim(x, y, t.primR * Math.max(1, sz));
@@ -84,6 +84,7 @@ if (sl.left <= 0) {
 if (this.worm) { this.worm.release(); const n = this.worm.nodes[this.worm.nodes.length - 1]; if (n) n.pz -= 0.02; }
 this.vol = 0; this.heal = 0; this.tension = 0;
 fluid.emit({ x: this.x, y: this.y - 0.01, r: 0.03 * Math.max(1, this.size), kind: 'serum' });
+if (this.ctx.rng() < 0.6) this.lensShot(this.pore(0.42).pos, 1, 0.8);
 bus.emit('burst', { lesion: this, power: t.power, x: this.x, y: this.y, plop: true, sound: this.constructor.sound });
 bus.emit('drain', { lesion: this });
 this.setState('spent');

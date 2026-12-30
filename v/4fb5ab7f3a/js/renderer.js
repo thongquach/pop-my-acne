@@ -935,8 +935,8 @@ uniforms: {
 tScene: { value: null }, tBlur1: { value: null }, tBlur2: { value: null }, tBlur3: { value: null },
 uRes: { value: new THREE.Vector2(1, 1) }, uSceneTexel: { value: new THREE.Vector2() }, uTime: { value: 0 }, uEdgeAA: { value: 1 },
 uDof: { value: 1 }, uFlash: { value: 0 }, uCA: { value: 0 }, uDropN: { value: 0 }, uFocusY: { value: 0.52 }, uFocusW: { value: 0.10 }, uSat: { value: 1 },
-uDrops: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
-uDropTint: { value: Array.from({ length: 8 }, () => new V3(1, 0.9, 0.5)) },
+uDrops: { value: Array.from({ length: 14 }, () => new THREE.Vector4()) },
+uDropTint: { value: Array.from({ length: 14 }, () => new V3(1, 0.9, 0.5)) },
 },
 });
 this.downMat = new THREE.ShaderMaterial({
@@ -1289,7 +1289,7 @@ h += lc.x + lc.y * 2 + lc.z * 3 + ld.x * 5 + ld.y * 7 + sh.uUV.value * 13 + this
 const PU = this.postMat.uniforms;
 h += (PU.uFlash ? PU.uFlash.value : 0) * 17 + (PU.uCA ? PU.uCA.value : 0) * 19;
 h += PU.uSat.value * 23 + PU.uFocusY.value * 29 + PU.uFocusW.value * 41 + (this.focusAt ? this.focusAt.x * 31 + this.focusAt.y * 37 + 1 : 0);
-if (PU.uDrops) for (let i = 0; i < 8; i++) { const d = PU.uDrops.value[i]; h += d.w * (i + 3) + d.x + d.y; }
+if (PU.uDrops) for (let i = 0; i < 14; i++) { const d = PU.uDrops.value[i]; h += d.w * (i + 3) + d.x + d.y; }
 let n = 0;
 this.scene.traverseVisible((o) => {
 n++;
@@ -1359,7 +1359,7 @@ this.pass(this.downMat, this.rtBlur[i]);
 src = this.rtBlur[i];
 }
 }
-let dn = 0; for (let i = 0; i < 8; i++) if (U.uDrops.value[i].w > 0.001) dn = i + 1;
+let dn = 0; for (let i = 0; i < 14; i++) if (U.uDrops.value[i].w > 0.001) dn = i + 1;
 U.uDropN.value = dn;
 U.uTime.value = this.time;
 U.uDof.value = clamp(9 / this.cam.dist, 0.35, 2.2);

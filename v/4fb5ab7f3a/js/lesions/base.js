@@ -244,9 +244,9 @@ return this.ctx.fluid.emit({ x: this.ox + Math.cos(a) * d, y: this.oy + Math.sin
 lensShot(pos, n, r) {
 const { fluid, rng, renderer } = this.ctx, cam = renderer.camera.position;
 for (let i = 0; i < n; i++) {
-const tx = cam.x + (rng() < 0.5 ? -1 : 1) * rng.range(0.55, 1.05) * 0.28 * cam.z, ty = cam.y + rng.range(-0.5, 1.4) * 0.3 * cam.z, tz = cam.z;
+const tx = cam.x + (rng() < 0.5 ? -1 : 1) * rng.range(0.25, 0.6) * 0.28 * cam.z * Math.min(1.6, (renderer.cssW / renderer.cssH || 0.5) / 0.5), ty = cam.y + rng.range(-0.5, 1.4) * 0.3 * cam.z, tz = cam.z;
 const l = Math.hypot(tx - pos.x, ty - pos.y, tz - pos.z), sp = rng.range(9, 14);
-fluid.emit({ x: pos.x, y: pos.y, z: pos.z, vx: (tx - pos.x) / l * sp, vy: (ty - pos.y) / l * sp, vz: (tz - pos.z) / l * sp, r: rng.range(0.03, 0.05) * r, kind: 'pus', air: true, lens: true });
+fluid.emit({ x: pos.x, y: pos.y, z: pos.z, vx: (tx - pos.x) / l * sp, vy: (ty - pos.y) / l * sp, vz: (tz - pos.z) / l * sp, r: rng.range(0.03, 0.05) * Math.min(2, r), kind: 'pus', air: true, lens: true });
 }
 }
 }

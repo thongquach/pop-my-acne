@@ -20,10 +20,10 @@ color: COL.PUS, colorOld: COL.PUS_OLD,
 constructor(ctx, id, x, y, rng, opts) {
 super(ctx, id, x, y, rng, opts);
 const D = Object.assign({}, this.constructor.def, this.opts.def);
-const sz = this.size;
+const sz = this.size, work = sz > 1 ? 1 + (sz - 1) * 0.12 : sz, fat = Math.max(1, Math.pow(sz, 0.6));
 const t = this.t = Object.assign({}, D, {
-R: pick(rng, D.R, sz), H: pick(rng, D.H, Math.sqrt(sz)), headR: pick(rng, D.headR, sz), ropeLen: pick(rng, D.ropeLen, sz),
-volume: pick(rng, D.volume, sz), chambers: Math.round(pick(rng, D.chambers)), sacLen: pick(rng, D.sacLen, sz),
+R: pick(rng, D.R, sz), H: pick(rng, D.H, Math.sqrt(sz)), headR: pick(rng, D.headR, sz), ropeLen: pick(rng, D.ropeLen, Math.min(sz, Math.max(1, Math.sqrt(sz)))),
+volume: pick(rng, D.volume, work), ropeR: D.ropeR * fat, oozeRate: D.oozeRate * Math.min(1.25, fat), chambers: Math.round(pick(rng, D.chambers)), sacLen: pick(rng, D.sacLen, sz),
 });
 this.r = t.R;
 this.visc = t.visc; this.depth = t.depth; this.ripeness = this.opts.ripeness ?? pick(rng, D.ripeness); this.inflam = t.red;
@@ -190,7 +190,7 @@ this.jet(pos, jd, { count: 2 + 5 * viol, speed: jv * (0.95 + 0.25 * viol), sprea
 } else this.jet(pos, dir, { count: Math.min(4, t.jet * 0.2 * k), speed: t.jetSpeed * k * 1.1, spread: 0.5, r: 0.04 * (0.8 + 0.3 * t.power), kind: 'pus', power: k * t.power, duration: 0.05 });
 const g = CONFIG.gravity, gz = Math.abs(g[2]) || 11, Tf = 2 * Math.max(jd.z, 0.2) * jv / gz * 0.9;
 const land = { x: pos.x + jd.x * jv * Tf, y: pos.y + jd.y * jv * Tf + 0.5 * g[1] * Tf * Tf };
-const lens = Math.round(t.lensDrops * clamp((k - 0.8) * 2.2, 0, 1));
+const lens = Math.round(t.lensDrops * clamp((k - 0.55) * 2.2, 0, 1));
 if (lens > 0) this.lensShot(pos, lens, t.power);
 this.startRope();
 if (t.power >= 1.8 && this.rope) this.surge(dir, viol);

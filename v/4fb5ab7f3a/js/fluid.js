@@ -20,19 +20,27 @@ for (let i = 0; i <= SSIDE; i++) { SCOS[i] = Math.cos(i / SSIDE * 6.2831853); SS
 const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
 const kindName = (blood, serum) => (blood > 0.5 ? 'blood' : serum > 0.5 ? 'serum' : 'pus');
 export class LensDrops {
-constructor(n = 8) {
+constructor(n = 14) {
 this.n = n; this.count = 0;
 this.x = F32(n); this.y = F32(n); this.r = F32(n); this.a = F32(n); this.age = F32(n); this.vy = F32(n); this.hold = F32(n);
 this.tint = F32(n * 3); this.live = new Uint8Array(n);
 }
-add(x, y, r, blood = 0, serum = 0) {
+splat(x, y, r, blood = 0, serum = 0, aspect = 0.5) {
+const R = clamp(0.034 + r * 0.55 + Math.random() * 0.016, 0.036, 0.085), a0 = Math.random() * 6.283, n = 2 + (Math.random() * 2 | 0);
+for (let k = 0; k < n; k++) {
+const a = a0 + k / n * 6.283 + Math.random() * 0.9, d = R * (1.35 + Math.random() * 1.1);
+this.add(x + Math.cos(a) * d / aspect, y + Math.sin(a) * d, 0, blood, serum, R * (0.16 + Math.random() * 0.24));
+}
+return this.add(x, y, r, blood, serum, R);
+}
+add(x, y, r, blood = 0, serum = 0, size = 0) {
 let i = -1, oldest = -1;
 for (let k = 0; k < this.n; k++) { if (!this.live[k]) { i = k; break; } if (oldest < 0 || this.age[k] > this.age[oldest]) oldest = k; }
 if (i < 0) i = oldest; else this.count++;
 this.live[i] = 1; this.x[i] = clamp(x, 0.05, 0.95); this.y[i] = clamp(y, 0.08, 0.95);
-this.r[i] = clamp(0.012 + r * 0.3 + Math.random() * 0.014, 0.012, 0.04); this.a[i] = 1; this.age[i] = 0; this.vy[i] = 0; this.hold[i] = 0.4 + Math.random();
+this.r[i] = size || clamp(0.012 + r * 0.3 + Math.random() * 0.014, 0.012, 0.04); this.a[i] = 1; this.age[i] = 0; this.vy[i] = 0; this.hold[i] = 0.4 + Math.random();
 const t = this.tint, q = i * 3;
-t[q] = 1.0 + (0.75 - 1.0) * blood; t[q + 1] = 0.90 + (0.08 - 0.90) * blood; t[q + 2] = 0.52 + (0.06 - 0.52) * blood;
+t[q] = 1.0 + (0.62 - 1.0) * blood; t[q + 1] = 0.89 + (0.05 - 0.89) * blood; t[q + 2] = 0.62 + (0.04 - 0.62) * blood;
 return i;
 }
 update(dt) {
@@ -43,16 +51,16 @@ this.age[i] += dt;
 this.hold[i] -= dt;
 if (this.hold[i] < 0) this.hold[i] = Math.random() < 0.5 ? 0.3 + Math.random() * 1.2 : -(0.2 + Math.random() * 0.6);
 const go = this.hold[i] < 0 ? 1 : 0.08;
-this.vy[i] += (this.r[i] * this.r[i] * 14 * go - this.vy[i]) * Math.min(1, dt * 3);
+this.vy[i] += (Math.min(0.05, this.r[i] * this.r[i] * 11) * go - this.vy[i]) * Math.min(1, dt * 3);
 this.y[i] -= this.vy[i] * dt;
-if (this.age[i] > 3.2) this.a[i] -= dt * 1.1;
+if (this.age[i] > 4.2) this.a[i] -= dt * 0.9;
 if (this.a[i] <= 0 || this.y[i] < -0.1) { this.live[i] = 0; this.count--; continue; }
 for (let j = 0; j < i; j++) {
 if (!this.live[j]) continue;
 const d = Math.hypot(this.x[i] - this.x[j], (this.y[i] - this.y[j]));
 if (d < (this.r[i] + this.r[j]) * 0.6) {
 const big = this.r[i] > this.r[j] ? i : j, small = big === i ? j : i;
-this.r[big] = Math.min(0.055, Math.sqrt(this.r[i] * this.r[i] + this.r[j] * this.r[j]));
+this.r[big] = Math.min(0.095, Math.sqrt(this.r[i] * this.r[i] + this.r[j] * this.r[j]));
 this.live[small] = 0; this.count--;
 if (small === i) break;
 }
@@ -85,7 +93,7 @@ renderer.matter.fluid = this;
 const sh = renderer.shared || {};
 const defines = Object.assign({}, renderer.matterDefines);
 this.active = false; this.clock = 0; this.simMs = 0;
-this.lens = new LensDrops(8);
+this.lens = new LensDrops(14);
 this.nL = 0; this._seq = 1;
 this.lx = F32(NL); this.ly = F32(NL); this.lvx = F32(NL); this.lvy = F32(NL); this.lr = F32(NL); this.lr0 = F32(NL);
 this.lamt = F32(NL); this.lage = F32(NL); this.lrest = F32(NL); this.lbl = F32(NL); this.lse = F32(NL); this.lvis = F32(NL);
@@ -451,7 +459,7 @@ if (!cam || d < this.r.cam.dist * 0.45 || this.aage[i] > 1.2) {
 const s = this.r.worldToScreen(this.ax[i], this.ay[i], this.az[i]);
 const u = s.x / this.r.cssW, v = 1 - s.y / this.r.cssH, r = this.ar[i], b = this.abl[i], se = this.ase[i];
 this._removeAir(i);
-this.lens.add(u, v, r, b, se);
+this.lens.splat(u, v, r, b, se, this.r.cssW / this.r.cssH);
 this.bus.emit('lens', { x: u, y: v, r, kind: kindName(b, se), bloodMix: b });
 }
 continue;
