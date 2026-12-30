@@ -1,5 +1,6 @@
 // HTML templates for the title screen and the bottom sheets. Pure functions of (game, data) -> string.
 // Every interactive element carries data-act (+ data-arg); js/hud.js routes those to game.act.
+import { CONFIG } from '../config.js';
 import { LESIONS, LESION_ORDER, TOOLS, TOOL_ORDER, UPGRADES, GLOVES, LIGHTS, SKINS, TIPS, fmtMl, fmtInt, todayKey } from './data.js';
 import { campaignSpec } from './levels.js';
 import { ICON } from './icons.js';
@@ -137,6 +138,7 @@ function pause(game, { inGame }) {
       <button class="xbtn" data-act="asmr" data-arg="on">${ICON.ear}<span><b>Chế độ ASMR</b><small>Ẩn hết giao diện, tiếng ướt át hơn</small></span></button>
       <button class="xbtn" data-act="photo">${ICON.camera}<span><b>Máy ảnh</b><small>Chụp một tấm để khoe</small></span></button>
     </div>` : ''}
+    <div class="field"><span>Chế độ admin<small>${CONFIG.admin ? 'Đang bật. Tắt để về tiến trình thật' : 'Chơi thử màn bất kỳ, không ảnh hưởng tiến trình'}</small></span><button class="btn" data-act="admin">${CONFIG.admin ? 'Tắt' : 'Bật'}</button></div>
     ${toggle('muted', 'Tắt tiếng', st.muted)}
     ${slider('master', 'Âm lượng chung', st.master)}
     ${slider('sfx', 'Tiếng nặn (ASMR)', st.sfx)}

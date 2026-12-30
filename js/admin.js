@@ -1,5 +1,5 @@
-// Admin mode: jump to any client without playing the ones before. Open the game with ?admin=1, or tap the "NẶN ĐÃ"
-// name on the start screen 7 times quickly. Admin play runs on a COPY of the save under its own storage keys, so the
+// Admin mode: jump to any client without playing the ones before. Every player can switch it on with the button at the
+// top of the settings (also ?admin=1). It is off again after a reload. Admin play runs on a COPY of the save under its own storage keys, so the
 // player's real progress, coins and half-finished client are never touched; leaving reloads the page with the real save.
 import { CONFIG } from './config.js';
 import { CAMPAIGN, TOOLS, GLOVES, LIGHTS } from './game/data.js';
@@ -17,7 +17,7 @@ const CSS = `
 #adminPanel .now{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}#adminPanel .now b{font-size:17px}#adminPanel .now small{color:var(--ink-2);font-size:12px}`;
 
 export function initAdmin(game, hook) {
-  let pick = 1, btn = null, panel = null, wasPaused = false, taps = [];
+  let pick = 1, btn = null, panel = null, wasPaused = false;
   const { save } = game;
   const playing = () => game.state === 'play';
 
@@ -84,13 +84,10 @@ export function initAdmin(game, hook) {
     });
     document.body.append(btn, panel);
   }
-  // 7 quick taps on the game's name (it takes no pointer events itself, so compare positions)
-  document.addEventListener('pointerup', (e) => {
-    if (CONFIG.admin || game.state !== 'title' || game.hud.sheetName) return;
-    const h = document.querySelector('#title .brand'), r = h && h.getBoundingClientRect();
-    if (!r || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { taps = []; return; }
-    taps = taps.filter(t => e.timeStamp - t < 3000); taps.push(e.timeStamp);
-    if (taps.length >= 7) { taps = []; enable(); open(); }
-  }, true);
+  /** the settings button: on -> open the panel, off -> back to the real game */
+  game.act.admin = () => {
+    if (CONFIG.admin) { actions.exit(); return; }
+    game.persist(); enable(); game.hud.rerender(); open();
+  };
   if (new URLSearchParams(location.search).get('admin') === '1') enable();
 }
