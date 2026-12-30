@@ -4,22 +4,63 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Nặn Đã</title>
-<meta name="claude:search" content="Nặn Đã is a realistic pimple-popping game: a satisfying, ASMR-style skin-extraction simulator in the browser. You run a tiny skin clinic and squeeze whiteheads, blackheads, cysts and boils with fingers, an extractor loop, a lancet, tweezers and pore strips, earning stars, coins and new tools. It shows a photo-real 3D macro view of skin with viscous pus and sebum, and the interface is in Vietnamese. Also called a pimple popper, zit popping, blackhead removal, acne squeezing or dermatology game (game nặn mụn).">
 <meta name="description" content="Nặn Đã: game nặn mụn siêu thật, siêu đã. Mở phòng khám da tí hon, nặn đầu trắng, đầu đen, mụn bọc và cả nhọt chúa.">
 <meta name="theme-color" content="#0b1517">
+<meta name="build" content="a5b880959e">
+<meta name="offline" content="on">
+<link rel="canonical" href="https://thongquach.github.io/pop-my-acne/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nặn Đã">
+<meta property="og:locale" content="vi_VN">
+<meta property="og:url" content="https://thongquach.github.io/pop-my-acne/">
+<meta property="og:title" content="Nặn Đã – nhấn giữ, bật, đã!">
+<meta property="og:description" content="Mở phòng khám da tí hon và nặn mụn cho đã tay. Chơi ngay trong trình duyệt, khỏi cài đặt.">
+<meta property="og:image" content="https://thongquach.github.io/pop-my-acne/og.jpg?v=33068e9b">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Hai ngón tay sắp nặn một nốt mụn đầu trắng trong trò chơi Nặn Đã">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Nặn Đã – nhấn giữ, bật, đã!">
+<meta name="twitter:description" content="Mở phòng khám da tí hon và nặn mụn cho đã tay. Chơi ngay trong trình duyệt, khỏi cài đặt.">
+<meta name="twitter:image" content="https://thongquach.github.io/pop-my-acne/og.jpg?v=33068e9b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Nặn Đã">
 <meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+// A browser may still hold an index.html from before an update, whose files are gone: fetch the current one, once.
+(function () {
+  var again = false;
+  window.addEventListener('error', function (e) {
+    var el = e.target, url = el && (el.tagName === 'SCRIPT' ? el.src : el.tagName === 'LINK' && el.rel === 'stylesheet' ? el.href : '');
+    if (again || !url || url.indexOf('https://thongquach.github.io/pop-my-acne/v/') !== 0) return;
+    try { if (window.top !== window || sessionStorage.getItem('nanda.retry')) return; sessionStorage.setItem('nanda.retry', '1'); } catch (_) { return; }
+    again = true; e.stopImmediatePropagation();
+    var giveUp = function () { el.dispatchEvent(new Event('error')); };
+    // (a worker stays registered: after a dropped connection its stored copy is what the reload needs)
+    fetch('./', { cache: 'reload' }).then(function (r) {
+      if (!r.ok) throw r;
+    }).then(function () { location.reload(); }).catch(giveUp);
+  }, true);
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- web fonts must never hold up first paint (stalled / captive networks): load as print, swap to all when it arrives -->
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<!-- web fonts must never hold up first paint (stalled / captive networks): load as print, swap to all
+     once the game files are in (the font files would compete with them for a slow connection) -->
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="var l=this,f=function(){l.media='all'};document.readyState==='complete'?f():window.addEventListener('load',f)">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="v/a5b880959e/css/game.css">
 <script type="importmap">
-{ "imports": { "three": "./vendor/three.module.min.js" } }
+{ "imports": { "three": "./vendor/three-3e690ac7.module.min.js" } }
 </script>
+<script>["vendor/three-3e690ac7.module.min.js","v/a5b880959e/js/main.js","v/a5b880959e/js/config.js","v/a5b880959e/js/bus.js","v/a5b880959e/js/deform.js","v/a5b880959e/js/renderer.js","v/a5b880959e/js/shaders/common.js","v/a5b880959e/js/shaders/bake.js","v/a5b880959e/js/shaders/field.js","v/a5b880959e/js/shaders/skin.js","v/a5b880959e/js/shaders/post.js","v/a5b880959e/js/strands.js","v/a5b880959e/js/shaders/matter.js","v/a5b880959e/js/fluid.js","v/a5b880959e/js/lesions/index.js","v/a5b880959e/js/lesions/whitehead.js","v/a5b880959e/js/lesions/base.js","v/a5b880959e/js/lesions/stickslip.js","v/a5b880959e/js/lesions/blackhead.js","v/a5b880959e/js/lesions/filaments.js","v/a5b880959e/js/lesions/milium.js","v/a5b880959e/js/lesions/solids.js","v/a5b880959e/js/lesions/ingrown.js","v/a5b880959e/js/tools.js","v/a5b880959e/js/input.js","v/a5b880959e/js/fx.js","v/a5b880959e/js/game/levels.js","v/a5b880959e/js/game/data.js","v/a5b880959e/js/audio.js","v/a5b880959e/js/hud.js","v/a5b880959e/js/game/icons.js","v/a5b880959e/js/game/screens.js","v/a5b880959e/js/game/achieve.js","v/a5b880959e/js/mobile.js","v/a5b880959e/js/game/save.js","v/a5b880959e/js/game/score.js","v/a5b880959e/js/game/compat.js","v/a5b880959e/js/game/tutorial.js","v/a5b880959e/js/game/guide.js","v/a5b880959e/js/admin.js","v/a5b880959e/js/pages.js"].forEach(function(h){var l=document.createElement('link');l.rel='modulepreload';l.href=h;document.head.appendChild(l)})</script>
 </head>
 <body data-mode="boot">
 <canvas id="view" aria-label="Vùng da đang được chăm sóc"></canvas>
@@ -47,6 +88,8 @@
   </div>
   <button id="btnView" class="round" data-act="overview" aria-label="Xem toàn cảnh" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Toàn cảnh</span></button>
   <button id="btnDone" data-act="finish" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Xong</span></button>
+  <button id="btnSkip" data-act="skip" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l7 6-7 6zM13 6l7 6-7 6z"/></svg><span>Bỏ qua mụn này</span></button>
+  <div id="edges"></div>
   <nav id="tray" class="pill" aria-label="Dụng cụ"></nav>
 </div>
 
@@ -54,6 +97,7 @@
 <div id="anchors" aria-hidden="true">
   <!-- pressure feedback lives on the screen edge, never on the lesion -->
   <div id="gauge"><i id="gaugeBand"></i><i id="gaugeFill"></i><b id="gaugeName"></b></div>
+  <div id="ring"><i></i><i></i></div>
   <div id="cue"></div>
   <div id="hand"><i class="f a"></i><i class="f b"></i><i class="pulse"></i></div>
   <div id="floaters"></div>
@@ -88,7 +132,7 @@
 // Page hygiene + a readable message if the modules never start (old browser, blocked file, ...).
 (function () {
   var stop = function (e) { e.preventDefault(); };
-  document.addEventListener('contextmenu', stop);
+  document.addEventListener('contextmenu', function (e) { if (!(e.target && e.target.closest && e.target.closest('#photo img'))) stop(e); });   // (a taken photo can be saved with a long press)
   document.addEventListener('gesturestart', stop);
   document.addEventListener('dblclick', stop);
   document.addEventListener('selectstart', function (e) { if (!(e.target && e.target.tagName === 'INPUT')) e.preventDefault(); });
@@ -102,13 +146,18 @@
     f.hidden = false; if (l) l.hidden = true;
   }
   window.addEventListener('error', function (e) {
-    if (e && e.target && e.target.tagName === 'LINK') return;        // a font that did not load is not fatal
+    // only the game's own files count: a font that did not load is not fatal, and in-app browsers and extensions run
+    // scripts of their own in the page, whose errors are none of our business
+    var page = location.href.split(/[?#]/)[0], base = page.slice(0, page.lastIndexOf('/') + 1), el = e.target && e.target.tagName, src = el ? e.target.src : e.filename;
+    if (el && el !== 'SCRIPT') return;
+    if (!src || src.indexOf(base) !== 0 || src.split(/[?#]/)[0] === page) return;
     fail('Có lỗi khi khởi động. Bạn thử tải lại trang, hoặc mở bằng Chrome, Safari hay Firefox bản mới nhé.');
   }, true);
   if (!('noModule' in document.createElement('script'))) fail('Trình duyệt này quá cũ để chạy trò chơi. Bạn thử Chrome, Safari hoặc Firefox bản mới nhé.');
   setTimeout(function () { var t = document.getElementById('loadingText'); if (t && !(window.__game && window.__game.ready)) t.textContent = 'Máy hơi chậm một chút, bạn chờ thêm tí nhé…'; }, 15000);
 })();
 </script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="v/a5b880959e/js/main.js"></script>
+<script type="module" src="v/a5b880959e/js/pages.js"></script>
 </body>
 </html>
