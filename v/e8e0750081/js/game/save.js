@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { MAX_LEVEL } from './data.js';
 export const SAVE_VERSION = 1;
 export function defaultSave() {
 return {
@@ -10,7 +11,7 @@ stars: {}, best: {},
 owned: { tools: ['fingers', 'wipe'], gloves: ['bare'], lights: ['day'] },
 upg: { steady: 0, wipe: 0 },
 equip: { glove: 'bare', light: 'day' },
-settings: { master: 0.9, sfx: 1, ui: 0.8, music: true, ambience: true, muted: false, haptics: true, hapticsLevel: 0.7, quality: 'auto', reduceMotion: false, gore: 'normal', goreLevel: 0.5, lefty: false },
+settings: { master: 0.9, sfx: 1, ui: 0.8, voice: 0.85, music: true, ambience: true, muted: false, haptics: true, hapticsLevel: 0.7, quality: 'auto', reduceMotion: false, gore: 'normal', goreLevel: 0.5, lefty: false },
 book: { seen: {}, records: { worm: 0, erupt: 0, threads: 0, combo: 0, ml: 0, pops: 0, perfect: 0, legend: 0, gentle: 0, photos: 0, asmr: 0, streak: 0 } },
 ach: {},
 daily: { date: '', stars: 0, streak: 0 },
@@ -32,7 +33,7 @@ return typeof src === typeof def && !(typeof src === 'number' && !isFinite(src))
 export function sanitizeSave(raw) {
 const s = merge(defaultSave(), raw && typeof raw === 'object' ? raw : {});
 s.v = SAVE_VERSION;
-s.coins = Math.min(999999999, Math.max(0, Math.floor(s.coins))); s.level = Math.min(9999, Math.max(1, Math.floor(s.level)));
+s.coins = Math.min(999999999, Math.max(0, Math.floor(s.coins))); s.level = Math.min(MAX_LEVEL + 1, Math.max(1, Math.floor(s.level)));
 for (const [k, base] of [['tools', ['fingers', 'wipe']], ['gloves', ['bare']], ['lights', ['day']]]) {
 for (const b of base) if (!s.owned[k].includes(b)) s.owned[k].unshift(b);
 }
@@ -47,7 +48,7 @@ s.settings.gore = s.settings.goreLevel < 0.25 ? 'mild' : s.settings.goreLevel > 
 s.settings.hapticsLevel = Math.min(1, Math.max(0, s.settings.hapticsLevel));
 if (typeof rs.hapticsLevel !== 'number' && rs.haptics === false) s.settings.hapticsLevel = 0;
 s.settings.haptics = s.settings.hapticsLevel > 0.02;
-for (const k of ['master', 'sfx', 'ui']) s.settings[k] = Math.min(1, Math.max(0, s.settings[k]));
+for (const k of ['master', 'sfx', 'ui', 'voice']) s.settings[k] = Math.min(1, Math.max(0, s.settings[k]));
 for (const k in s.book.records) s.book.records[k] = Math.max(0, s.book.records[k]);
 s.daily.streak = Math.max(0, Math.floor(s.daily.streak)); s.daily.stars = Math.min(3, Math.max(0, Math.floor(s.daily.stars)));
 if (!/^\d{4}-\d{2}-\d{2}$/.test(s.daily.date)) s.daily = { date: '', stars: 0, streak: 0 };

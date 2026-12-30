@@ -9,22 +9,24 @@ static blurb = 'Cả vùng mũi lấm tấm. Nặn ra cả rừng sợi — ho�
 static footprint = 1.25;
 static tools = ['strip', 'squeeze', 'extractor'];
 static sound = { burst: 'tick', flow: 'waxy', pitch: 1.6 };
+static look = { tip: TIP, body: BODY, dark: 0.72, pus: 0, h: 0.006, hole: 1, r: 0.085, gap: 0.15, len: 1, red: 0.1, count: 17 };
 constructor(ctx, id, x, y, rng, opts) {
 super(ctx, id, x, y, rng, opts);
-const sz = this.size;
+const sz = this.size, L = this.look = this.constructor.look, big = Math.max(1, sz);
 this.r = 0.72 * sz; this.visc = 1.2; this.inflam = 0.28;
 const m = this.mound = this.addPrim(x, y, 2.1 * sz);
 m.h = 0.30 * sz; m.sharp = 2.4; m.red = 0.28;
 this.dots = [];
-const N = Math.round(clamp((this.opts.count ?? 17) * sz, 8, 22));
+const N = Math.round(clamp((this.opts.count ?? L.count) * Math.min(1.1, sz), 8, 20));
 for (let i = 0; i < N * 6 && this.dots.length < N; i++) {
 const a = rng() * 6.283, d = Math.sqrt(rng()) * 0.62 * sz;
 const dx = x + Math.cos(a) * d, dy = y + Math.sin(a) * d * 0.85;
-if (this.dots.some(o => Math.hypot(o.x - dx, o.y - dy) < 0.15)) continue;
-const holeR = rng.range(0.017, 0.030);
-const p = this.addPrim(dx, dy, 0.085);
-p.h = 0.006; p.sharp = 2; p.holeR = holeR; p.holeD = 0.004; p.dark = 0.72; p.red = 0.1;
-this.dots.push({ x: dx, y: dy, prim: p, holeR, th: rng.range(0.36, 0.95), popped: false, strand: null, left: rng.range(0.22, 0.62), speed: rng.range(0.9, 1.9), heal: 0, s: 0 });
+if (this.dots.some(o => Math.hypot(o.x - dx, o.y - dy) < L.gap * big)) continue;
+const holeR = rng.range(0.017, 0.030) * L.hole * big;
+const p = this.addPrim(dx, dy, L.r * big);
+p.h = L.h; p.sharp = 2; p.holeR = holeR; p.holeD = 0.004; p.dark = L.dark; p.red = L.red;
+if (L.pus) { p.pus = L.pus; p.headR = L.r * big * 0.5; p.taut = 0.6; }
+this.dots.push({ x: dx, y: dy, prim: p, holeR, th: rng.range(0.36, 0.95), popped: false, strand: null, left: rng.range(0.22, 0.62) * L.len * big, speed: rng.range(0.9, 1.9), heal: 0, s: 0 });
 }
 this.dots.sort((a, b) => a.th - b.th);
 this.popped = 0; this._feeding = 0;
@@ -42,7 +44,7 @@ const ds = f ? s * clamp(1.25 - Math.hypot(d.x - f.x, d.y - f.y) / f.r, 0.12, 1)
 d.s = ds;
 if (!d.popped) {
 const near = clamp(1 - Math.abs(ds - d.th * soft) * 4, 0, 1);
-p.h = damp(p.h, 0.006 + 0.03 * ds * (0.4 + near), 12, dt); p.blanch = 0.5 * ds;
+p.h = damp(p.h, this.look.h + 0.03 * ds * (0.4 + near), 12, dt); p.blanch = 0.5 * ds;
 p.holeR = d.holeR * (1 + 0.3 * this.warmth);
 if (ds > 0.2) d.th = Math.max(0.32, d.th - dt * 0.1);
 if (ds > d.th * soft) { this.popDot(d, true); this._popT = this.time; }
@@ -73,16 +75,16 @@ this.setState(this.cleared && this.time - this.doneAt > 12 ? 'healed' : this.cle
 }
 popDot(d, thread) {
 const { bus, strands, deform } = this.ctx;
-d.popped = true; this.popped++;
+d.popped = true; this.popped++; d.prim.pus = 0;
 if (thread) {
 const n = deform.normalAt(d.x, d.y, _nrm);
 const a = this.rng() * 6.283, tl = 0.3;
 const dir = { x: n.x + Math.cos(a) * tl + this.bias.x * 0.3, y: n.y + Math.sin(a) * tl + this.bias.y * 0.3, z: n.z }; const l = Math.hypot(dir.x, dir.y, dir.z); dir.x /= l; dir.y /= l; dir.z /= l;
 const R = d.holeR * 0.72;
-if (strands.spawnThread) { try { d.strand = strands.spawnThread({ x: d.x, y: d.y, z: deform.heightAt(d.x, d.y), dir, radius: R, length: d.left, speed: d.speed, curl: 0.5, tipDark: 0.8, auto: false }); } catch (_) { d.strand = null; } }
+if (strands.spawnThread) { try { d.strand = strands.spawnThread({ x: d.x, y: d.y, z: deform.heightAt(d.x, d.y), dir, radius: R, length: d.left, speed: d.speed, curl: 0.5, tipDark: this.look.dark ? 0.8 : 0, auto: false }); } catch (_) { d.strand = null; } }
 if (!d.strand) d.strand = strands.create({ x: d.x, y: d.y, z: deform.heightAt(d.x, d.y) }, dir, {
 radius: R, segLen: R * 1.9, bend: 0.85, damping: 0.88, maxNodes: 22, sides: 5, friction: 0.6, lump: 0.08, waxy: true,
-colorAt: (k) => k < 1 ? TIP : BODY,
+colorAt: (k) => k < 1 ? this.look.tip : this.look.body,
 });
 bus.emit('extrude', { lesion: this, flow: 0.5, kind: 'filament', pop: true, index: this.popped, total: this.dots.length, x: d.x, y: d.y });
 } else d.left = 0;

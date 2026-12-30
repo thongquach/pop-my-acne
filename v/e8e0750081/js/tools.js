@@ -20,7 +20,7 @@ for (const [id, cls] of REG) if (!have.has(id)) made.push(game.tools[id] = new c
 if (made.length) hookReset(game, made);
 return game.tools;
 }
-function findLesion(game, w, slack = 1.45, extra = 0.12) {
+export function findLesion(game, w, slack = 1.45, extra = 0.12) {
 let best = null, bd = 1e9;
 for (const l of game.lesions) {
 const d = Math.hypot(l.x - w.x, l.y - w.y);
@@ -28,7 +28,7 @@ if (d < l.r * slack + extra && d < bd) { best = l; bd = d; }
 }
 return best;
 }
-function aim(game, pt) {
+export function aim(game, pt) {
 if (!pt.touch) return pt.world;
 const R = game.renderer;
 if (pt.anchor) {
@@ -43,7 +43,7 @@ const o = pt.aimOff;
 return R.screenToWorld(pt.x + (o ? o.x : 0), pt.y + (o ? o.y : -54));
 }
 const _aim = { x: 0, y: 0, z: 0 };
-function pick(game, pt, slack, extra) {
+export function pick(game, pt, slack, extra) {
 const w = aim(game, pt);
 if (!pt.touch) { const l = findLesion(game, w, slack, extra); return l ? { lesion: l, w } : null; }
 const ex = Math.max(extra, 20 / game.renderer.pxPerUnit());
@@ -59,7 +59,7 @@ const METAL = { color: [0.78, 0.80, 0.84], metal: 1, gloss: 0.86 };
 const _va = { x: 0, y: 0 }, _vb = { x: 0, y: 0 };
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
 function orient(obj, dir) { _a.set(dir.x, dir.y, dir.z).normalize(); obj.quaternion.setFromUnitVectors(_up, _a); }
-class Tool {
+export class Tool {
 static id = 'tool'; static label = ''; static hint = ''; static order = 99;
 constructor(game) { this.game = game; this.id = this.constructor.id; this.label = this.constructor.label; this.hint = this.constructor.hint; this.pt = null; }
 down() { return false; } second() { return false; } up(pt) { if (pt === this.pt) { this.pt = null; this.disown(); } } tap() { return false; } update() {} cancel() { this.pt = null; this.disown(); }
@@ -361,10 +361,11 @@ const mvx = w.x - this.last.x, mvy = w.y - this.last.y, mv = Math.hypot(mvx, mvy
 this.last.x = w.x; this.last.y = w.y;
 if (mv > 0.002) { const k = 1 - Math.exp(-dt * 14); this.dir.x += (mvx / mv - this.dir.x) * k; this.dir.y += (mvy / mv - this.dir.y) * k; this.dir.normalize(); }
 const d = Math.hypot(w.x - l.x, w.y - l.y);
+this.rr = damp(this.rr, 0.17 * clamp(l.size || 1, 1, 2.4), 10, dt);
 const cover = clamp(1.15 - d / (l.r * 0.85 + this.rr), 0, 1);
 this.boost = clamp(this.boost + Math.min(mv, 0.08) * 2.6, 0, 0.55);
 this.boost = Math.max(0, this.boost - dt * 0.5);
-const fit = clamp(0.5 / l.r, 0.4, 1.1);
+const fit = clamp(0.5 / (l.r / Math.max(1, l.size || 1)), 0.4, 1.1);
 if (fit < 0.72 && this.hold > 0.5 && !l.cleared) hint(g, 'loop-big:' + l.type, 'Vòng thép chỉ hợp mụn nhỏ — nốt to thế này dùng tay nặn mới đủ lực.', l, 'squeeze');
 const force = this.pt.force > 0 ? clamp((this.pt.force - 0.25) * 0.6, 0, 0.3) : 0;
 const target = clamp(Math.pow(cover, 0.7) * (0.52 * (1 - Math.exp(-this.hold / 0.35)) + this.boost + force) * fit, 0, 1);
@@ -382,7 +383,7 @@ this.report('press', l, s, cover, { x: w.x, y: w.y });
 const m = this.mesh; if (!m) return;
 this.alpha = damp(this.alpha, this.pt ? 1 : 0, 14, dt);
 m.visible = this.alpha > 0.02;
-if (m.visible) { setFade(this.mat, clamp(this.alpha * 1.3, 0, 1)); m.position.copy(this.pos); m.position.z += (1 - this.alpha) * 0.4; }
+if (m.visible) { setFade(this.mat, clamp(this.alpha * 1.3, 0, 1)); m.position.copy(this.pos); m.position.z += (1 - this.alpha) * 0.4; m.scale.setScalar(this.rr / 0.17); }
 }
 get busy() { return !!this.pt || this.alpha > 0.02; }
 }
@@ -714,6 +715,7 @@ this.puffs = [];
 const sg = new THREE.SphereGeometry(1, 10, 8);
 for (let i = 0; i < 7; i++) { const p = this.add(new THREE.Mesh(sg, this.steamMat), false); p.renderOrder = 8; p.userData.t = i / 7; this.puffs.push(p); }
 }
+shape(m) { m.scale.set(this.radius * 0.8, this.radius * 0.8, 0.13); }
 down(pt) { this.pt = pt; return true; }
 update(dt) {
 const g = this.game; this.t += dt;
@@ -736,7 +738,7 @@ const m = this.mesh; m.visible = this.alpha > 0.02;
 if (m.visible) {
 setFade(this.mat, clamp(this.alpha * 1.3, 0, 1));
 m.position.copy(this.pos); m.position.z += (1 - this.alpha) * 0.5;
-m.scale.set(this.radius * 0.8, this.radius * 0.8, 0.13);
+this.shape(m);
 }
 const steam = this.heat * this.alpha;
 for (const p of this.puffs) {

@@ -10,6 +10,7 @@ static blurb = 'Nhân cứng, ra từng nấc. Kiên nhẫn là ra nguyên con.'
 static footprint = 0.55;
 static tools = ['squeeze', 'extractor', 'tweezers', 'strip'];
 static sound = { burst: 'plop', flow: 'waxy', pitch: 1 };
+static cols = { tip: TIP, mid: MID, body: BODY, deep: DEEP };
 static def = {
 plugR: [0.062, 0.092], total: [1.5, 2.8], R: 0.34, primR: 0.30, H: 0.03,
 stick: 0.42, speed: 1.25, visc: 1, snags: [1, 2.6], lurch: [0.05, 0.14], red: 0.22, power: 0.6,
@@ -63,6 +64,7 @@ if (sl.event === 'lurch') this.lurches++;
 if (len > 0) {
 if (!this.worm || !this.worm.attached || this.worm.dead) {
 const { pos, dir } = this.pore(0.16);
+const { tip: TIP, mid: MID, body: BODY, deep: DEEP } = this.constructor.cols;
 const R = this.plugR * 0.70, first = this.pieces === 0;
 this.pieces++;
 this.worm = strands.create(pos, dir, {

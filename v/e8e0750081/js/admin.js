@@ -1,6 +1,14 @@
 import { CONFIG } from './config.js';
-import { CAMPAIGN, TOOLS, GLOVES, LIGHTS } from './game/data.js';
+import { MAX_LEVEL, TOOLS, GLOVES, LIGHTS } from './game/data.js';
 import { campaignSpec } from './game/levels.js';
+import { loadSave } from './game/save.js';
+const FLAG = 'nanda.admin.on';
+const flag = (v) => { try { if (v === undefined) return localStorage.getItem(FLAG) === '1'; if (v) localStorage.setItem(FLAG, '1'); else localStorage.removeItem(FLAG); } catch (_) { } return false; };
+export function adminStart() {
+if (CONFIG.fresh || !(flag() || new URLSearchParams(location.search).get('admin') === '1')) return false;
+flag(true); useAdminKeys(); return true;
+}
+function useAdminKeys() { CONFIG.realSaveKey = CONFIG.saveKey; CONFIG.saveKey = 'nanda.admin.v1'; CONFIG.sessionKey = 'nanda.admin.session.v1'; }
 const CSS = `
 #adminBtn{position:fixed;z-index:21;left:calc(6px + var(--sal));top:42%;min-width:44px;height:44px;padding:0 9px;border-radius:12px;border:1px solid var(--butter);background:rgba(8,20,22,.8);color:var(--butter);font:700 12px/1 var(--font)}
 #adminPanel{position:fixed;inset:0;z-index:36;display:flex;align-items:center;justify-content:center;padding:calc(12px + var(--sat)) 12px calc(12px + var(--sab));background:rgba(4,12,13,.72)}
@@ -17,10 +25,10 @@ const { save } = game;
 const playing = () => game.state === 'play';
 function render() {
 const s = campaignSpec(pick);
-panel.innerHTML = `<div class="box" role="dialog" aria-label="Chế độ admin"><h2>Admin</h2><p>Nhảy tới màn nào cũng được. Tiến trình thật của bạn được giữ nguyên.</p>
-      <div class="row r3"><button data-ad="less" aria-label="Màn trước" ${pick < 2 ? 'disabled' : ''}>−</button><div class="now"><b>Màn ${pick}</b><small>${s.client.name} · ${s.zoneName}</small></div><button data-ad="more" aria-label="Màn sau">+</button></div>
+panel.innerHTML = `<div class="box" role="dialog" aria-label="Chế độ admin"><h2>Admin</h2><p>Nhảy tới màn nào cũng được. Tiến trình admin được lưu riêng, tiến trình thật giữ nguyên.</p>
+      <div class="row r3"><button data-ad="less" aria-label="Màn trước" ${pick < 2 ? 'disabled' : ''}>−</button><div class="now"><b>Màn ${pick}</b><small>${s.title}</small></div><button data-ad="more" aria-label="Màn sau" ${pick >= MAX_LEVEL ? 'disabled' : ''}>+</button></div>
       <div class="row"><button class="main" data-ad="go">Chơi màn ${pick}</button></div>
-      <div class="row r5">${[...CAMPAIGN.keys()].map(i => i + 1).concat([15, 20, 30, 50, 100]).map(n => `<button data-ad="pick:${n}" class="${n === pick ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="row r5">${[1, 3, 5, 8, 9, 10, 11, 13, 14, 16, 18, 19, 20, 25, 30, 35, 40, 50].map(n => `<button data-ad="pick:${n}" class="${n === pick ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="row r2"><button data-ad="win" ${playing() ? '' : 'disabled'}>Thắng ngay 3 sao</button><button data-ad="pop" ${playing() ? '' : 'disabled'}>Nặn sạch hết</button>
       <button data-ad="daily">Khách hôm nay</button><button data-ad="zen">Zen</button>
       <button data-ad="all">Mở hết đồ + xu</button><button data-ad="exit">Thoát admin</button></div>
@@ -37,11 +45,11 @@ function close() { panel.hidden = true; if (playing()) game.paused = wasPaused; 
 function jump(n) {
 panel.hidden = true;
 game.act.photoClose();
-if (typeof n === 'number') { save.level = n; save.tutorial.done = n > 1; }
+if (typeof n === 'number') { save.level = Math.max(save.level, n); save.tutorial.done = save.tutorial.done || n > 1; }
 hook.startLevel(n); game.persist();
 }
 const actions = {
-less() { pick = Math.max(1, pick - 1); render(); }, more() { pick++; render(); },
+less() { pick = Math.max(1, pick - 1); render(); }, more() { pick = Math.min(MAX_LEVEL, pick + 1); render(); },
 pick(n) { pick = +n; render(); }, go() { jump(pick); }, daily() { jump('daily'); }, zen() { jump('zen'); },
 win() {
 if (!playing()) return;
@@ -58,15 +66,20 @@ game.persist(); game.hud.refresh(); game.hud.rerender(); game.hud.toast('Đã m�
 },
 close,
 exit() {
+flag(false);
 try { const u = new URL(location.href); u.searchParams.delete('admin'); u.searchParams.delete('level'); history.replaceState(null, '', u); } catch (_) { }
 try { location.reload(); } catch (_) { game.hud.toast('Bạn tải lại trang để thoát nhé'); }
 },
 };
 function enable() {
-if (CONFIG.admin) return;
-CONFIG.admin = true;
-game.realSave = JSON.parse(JSON.stringify(save));
-CONFIG.saveKey = 'nanda.admin.v1'; CONFIG.sessionKey = 'nanda.admin.session.v1';
+if (btn) return;
+if (!CONFIG.admin) {
+CONFIG.admin = true; game.realSave = JSON.parse(JSON.stringify(save));
+if (!CONFIG.fresh) flag(true); useAdminKeys();
+let had = false; try { had = !!localStorage.getItem(CONFIG.saveKey); } catch (_) { }
+if (had && !CONFIG.fresh) { const a = loadSave(null), keep = save.settings; for (const k of Object.keys(save)) delete save[k]; Object.assign(save, a, { settings: keep }); }
+game.persist();
+}
 const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 btn = Object.assign(document.createElement('button'), { id: 'adminBtn', type: 'button', textContent: 'Admin' });
 panel = Object.assign(document.createElement('div'), { id: 'adminPanel', hidden: true });
@@ -82,5 +95,5 @@ game.act.admin = () => {
 if (CONFIG.admin) { actions.exit(); return; }
 game.persist(); enable(); game.hud.rerender(); open();
 };
-if (new URLSearchParams(location.search).get('admin') === '1') enable();
+if (CONFIG.admin || new URLSearchParams(location.search).get('admin') === '1') enable();
 }

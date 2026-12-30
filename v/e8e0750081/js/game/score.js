@@ -3,7 +3,7 @@ import { LESIONS, GRADES, RANKS, BONUSES, BURST_WORDS, TOOL_ALIAS, TOOLS, STYLE_
 import { checkAchievements } from './achieve.js';
 import { residue } from './compat.js';
 const GRADE_VALUE = { perfect: 1, great: 0.8, ok: 0.55, sloppy: 0.25 };
-const CORE_TYPES = ['blackhead', 'winer', 'cyst', 'boil', 'milium', 'ingrown'];
+const CORE_TYPES = ['blackhead', 'amber', 'winer', 'cyst', 'cheese', 'boil', 'milium', 'ingrown'];
 const PENALTY_MSG = {
 unripe: 'Mụn chưa chín, để yên đã!', oversqueeze: 'Nhẹ tay thôi, chảy máu rồi!', sealed: 'Chưa có đường ra: chích mở trước đã!',
 deep: 'Chích sâu quá rồi!', snap: 'Đứt mất rồi!', empty: 'Hết nhân rồi, đừng bóp nữa!', bleed: 'Chảy máu rồi, nhẹ tay thôi!', bruise: 'Bầm da rồi, nhẹ tay thôi!',
@@ -201,7 +201,7 @@ const streak = streakOf(s.combo);
 if (s.combo !== was) g.bus.emit('combo', { combo: s.combo, broken: !cleanPop && was > 1, mult, tier: streak ? streak.name : '', x: l.x, y: l.y });
 g.bus.emit('score', { lesion: l, grade: grade.id, label: rank.label, points, combo: s.combo, mult, x: l.x, y: l.y, note, clean: cleanPop, rank: rankId, rankIndex, wow, tags: D ? D.tags : [], streak: streak ? streak.name : '' });
 g.hud.floater(l.x, l.y, e.calmed ? 'Êm ru!' : e.skipped ? 'Bỏ qua' : rank.label, 'grade ' + grade.id + (rankId === 'legend' ? ' legend' : rankId === 'super' ? ' super' : ''), '+' + points + (s.combo > 1 ? `  x${s.combo}` : ''), note);
-const worm = Math.max(t.worm, typeof (e.length ?? l.total) === 'number' && (info === LESIONS.blackhead || info === LESIONS.winer) ? (e.length ?? l.total) : 0) * CONFIG.mmPerUnit;
+const worm = Math.max(t.worm, typeof (e.length ?? l.total) === 'number' && (info === LESIONS.blackhead || info === LESIONS.winer || info === LESIONS.amber) ? (e.length ?? l.total) : 0) * CONFIG.mmPerUnit;
 if (worm > s.wormBest) s.wormBest = worm;
 if ((l.type === 'filaments' || l.want === 'filaments') && Array.isArray(l.dots) && (e.stripped || tool === 'strip') && l.dots.length > s.threadsBest) s.threadsBest = l.dots.length;
 if (core && !t.snapped && !t.core) { t.core = true; s.cores++; }

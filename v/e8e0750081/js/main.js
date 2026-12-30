@@ -11,7 +11,7 @@ import { Director } from './fx.js';
 import { AudioEngine } from './audio.js';
 import { Hud } from './hud.js';
 import { loadSave, storeSave, loadSession, storeSession, defaultSave, sanitizeSession, validSession } from './game/save.js';
-import { TOOLS, TOOL_ALIAS, UPGRADES, GLOVES, LIGHTS, LESIONS, PHOTO_LINES, todayKey, fmtMl, fmtInt } from './game/data.js';
+import { MAX_LEVEL, TOOLS, TOOL_ALIAS, UPGRADES, GLOVES, LIGHTS, LESIONS, PHOTO_LINES, todayKey, fmtMl, fmtInt } from './game/data.js';
 import { checkAchievements, liveStreak } from './game/achieve.js';
 import { campaignSpec, dailySpec, zenSpec, buildLevel, frameLesions } from './game/levels.js';
 import { Scorer, newSession } from './game/score.js';
@@ -20,7 +20,9 @@ import { Guide } from './game/guide.js';
 import * as C from './game/compat.js';
 import { bindMobile } from './mobile.js';
 import { bindCoffee } from './coffee.js';
-import { initAdmin } from './admin.js';
+import { initAdmin, adminStart } from './admin.js';
+import { Voice } from './game/voice.js';
+import './devices.js';
 const canvas = document.getElementById('view');
 const STEP = 1 / 60;
 function fatal(title, detail) {
@@ -49,7 +51,9 @@ fatal('Không khởi động được', 'Trình duyệt này không dựng đư�
 }
 function boot(hot) {
 const rng = makeRng(CONFIG.seed);
+CONFIG.admin = adminStart(); if (CONFIG.admin) hot = {};
 const save = loadSave(hot);
+if (CONFIG.admin && !save.t) { const own = CONFIG.saveKey; CONFIG.saveKey = CONFIG.realSaveKey; Object.assign(save, loadSave({})); CONFIG.saveKey = own; }
 if (!save.t) { try { save.settings.reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { } }
 const game = { bus, rng, lesions: [], time: 0, dt: STEP, ready: false, save, session: null, spec: null, state: 'boot', playing: false, paused: false, mods: {}, shots: new Map(), asmr: false, before: '', after: '' };
 game.deform = new Deform.DeformField();
@@ -60,6 +64,7 @@ game.fluid = new Fluid(R, game.deform, bus);
 game.director = new Director(game);
 game.audio = new AudioEngine(bus);
 C.call(game.audio, 'attach', game);
+game.voice = new Voice(game);
 const ctx = game.ctx = { deform: game.deform, fluid: game.fluid, strands: game.strands, bus, rng, renderer: R, game };
 const { map: tools, real: realTools } = C.collectTools(game, Tools);
 game.tools = tools; game.realTools = realTools;
@@ -142,10 +147,10 @@ fieldNeeded = true; needDraw = true;
 game.hud?.refresh();
 }
 function showTitle() {
-game.resumable = !!stored && stored.mode === 'campaign' && stored.n === save.level;
+game.resumable = !!stored && stored.mode === 'campaign' && stored.n <= Math.min(save.level, MAX_LEVEL);
 game.zenResumable = !!stored && stored.mode === 'zen';
 game.dailyResumable = !!stored && stored.mode === 'daily' && stored.date === todayKey();
-const spec = campaignSpec(save.level);
+const spec = campaignSpec(game.resumable ? stored.n : save.level);
 if (!game.spec || game.spec.mode !== 'campaign' || game.spec.n !== spec.n || game.session.pops || game.session.ml > 0) loadSpec(spec);
 game.session.borrowed = [];
 game.resumeCounts = null;
@@ -211,7 +216,7 @@ commitSession();
 const res = game.scorer.result(spec);
 let streakInfo = null;
 res.advance = spec.mode === 'campaign' && (res.stars > 0 || !res.idle || s.elapsed >= 40);
-if (res.advance && spec.n >= save.level) save.level = spec.n + 1;
+if (res.advance && spec.n >= save.level) { save.level = spec.n + 1; res.allDone50 = spec.n === MAX_LEVEL; }
 if (spec.mode === 'campaign' && res.stars > 0) {
 const prevBest = save.best[spec.n] || 0;
 if (prevBest > 0 && res.score > prevBest) res.records.unshift({ id: 'score', value: res.score, label: 'Điểm cao nhất ca này', prev: prevBest });
@@ -370,11 +375,13 @@ R.cam.x += drift.x; R.cam.y += drift.y;
 if (drift.k > 0.002 && free && want) fieldNeeded = true;
 }
 bus.on('burst', (e) => { if (game.playing && e && e.lesion && !e.soft && !e.plop) shotJob = { lesion: e.lesion, at: game.time + 0.13 }; });
-let stored = loadSession(hot);
+const LAYOUT = 2;
+const sameSet = (s) => (s && s.lay === LAYOUT ? s : null);
+let stored = sameSet(loadSession(hot));
 const snapshot = () => {
 if (game.state !== 'play' || !game.session) return null;
 const s = game.session;
-return { ...s, cleared: s.cleared.slice(), borrowed: s.borrowed.slice(), biggest: s.biggest && { ...s.biggest }, grades: { ...s.grades }, toolId: game.toolId, cam: { x: R.cam.x, y: R.cam.y, dist: R.cam.dist }, t: Date.now() };
+return { ...s, cleared: s.cleared.slice(), borrowed: s.borrowed.slice(), biggest: s.biggest && { ...s.biggest }, grades: { ...s.grades }, lay: LAYOUT, toolId: game.toolId, cam: { x: R.cam.x, y: R.cam.y, dist: R.cam.dist }, t: Date.now() };
 };
 function saveSession() { const snap = snapshot(); if (snap && (snap.pops || snap.mode === 'zen')) storeSession(snap); }
 function resume(sess) {
@@ -389,13 +396,14 @@ stored = null; storeSession(null); game.spec = null; game.paused = false;
 openIntro(campaignSpec(save.level));
 }
 }
-try { window.claude?.hot?.snapshot?.(() => (CONFIG.admin ? { save: game.realSave, session: null } : { save, session: snapshot() })); } catch (_) { }
+try { window.claude?.hot?.snapshot?.(() => (CONFIG.admin ? { save: game.realSave || null, session: null } : { save, session: snapshot() })); } catch (_) { }
 window.addEventListener('pagehide', () => { commitSession(); game.persist(); saveSession(); });
 const buyable = { tools: TOOLS, gloves: GLOVES, lights: LIGHTS };
 game.act = {
 play() {
 C.unlockAudio(game); ui('tap');
 if (game.resumable && stored) { const s = stored; game.resumable = false; resume(s); return; }
+if (save.level > MAX_LEVEL) { game.act.levels(); return; }
 const spec = campaignSpec(save.level);
 if (CONFIG.quickStart && spec.tutorial && !save.tutorial.done && !spec.needs.length) {
 if (!game.spec || game.spec.mode !== 'campaign' || game.spec.n !== spec.n || game.session.pops) loadSpec(spec);
@@ -407,7 +415,11 @@ openIntro(spec);
 daily() { C.unlockAudio(game); ui('tap'); if (stored && stored.mode === 'daily' && stored.date === todayKey()) { resume(stored); if (game.state === 'play') return; } openIntro(dailySpec(todayKey())); },
 zen() { C.unlockAudio(game); ui('tap'); if (game.zenResumable && stored && stored.mode === 'zen') { const s = stored; game.zenResumable = false; resume(s); if (game.state === 'play') return; } game.zenResumable = false; loadSpec(zenSpec((Date.now() / 1000) | 0, save.owned.tools)); begin(); },
 begin() { C.unlockAudio(game); ui('tap'); begin(); },
-next() { ui('tap'); openIntro(campaignSpec(save.level)); },
+next() { ui('tap'); const n = (game.spec && game.spec.mode === 'campaign' ? game.spec.n : save.level - 1) + 1; if (n > MAX_LEVEL) { game.act.home(); game.act.levels(); return; } openIntro(campaignSpec(n)); },
+levels() { C.unlockAudio(game); ui('open'); game.hud.openSheet('levels', {}); },
+level(n) { n = +n; if (!(n >= 1 && n <= MAX_LEVEL) || (n > save.level && !CONFIG.admin)) return; ui('tap'); if (game.resumable && stored && stored.n === n) { const s = stored; game.resumable = false; resume(s); return; } openIntro(campaignSpec(n)); },
+toolbox() { ui('tap'); game.hud.toolbox(); },
+moreChips() { ui('tap'); game.hud.moreChips(); },
 restart() { ui('tap'); const spec = game.spec; if (spec.mode === 'zen') { game.hud.closeAll(); freshSkin(); return; } loadSpec(specFor(spec)); begin(); },
 home() { ui('close'); if (game.state === 'play') { commitSession(); game.persist(); storeSession(null); } stored = null; game.spec = null; showTitle(); },
 finish() { ui('tap'); game.hud.closeAll(); game.paused = false; finish(); },
@@ -446,7 +458,7 @@ if (CONFIG.manual) fire(); else stopPhoto.t = setTimeout(fire, 2000);
 photoLine() { if (!photoData) return; ui('tap'); photoLine = (photoLine + 1) % PHOTO_LINES.length; showPhoto(); },
 photoClose() { if (!photoData) return; ui('close'); photoData = null; game.hud.photoCard(null); if (game.state === 'play' && !game.hud.sheetName) { game.paused = false; last = performance.now(); acc = 0; } },
 bookOpen(t) { ui('tap'); const cur = game.hud.sheets[game.hud.sheets.length - 1]; cur.data = { open: cur.data && cur.data.open === t ? null : t }; game.hud.renderSheet(true); },
-tool(id) { C.unlockAudio(game); game.setTool(id); },
+tool(id) { C.unlockAudio(game); game.setTool(id); game.hud.toolbox(false); },
 overview(arg) {
 if (arg !== 'quiet') ui('tap');
 const left = game.lesions.filter(l => !l.cleared);
@@ -680,7 +692,7 @@ try { Tools.installDebugHooks?.(game, hook); } catch (_) { }
 window.__game = hook;
 try { initAdmin(game, hook); } catch (err) { console.warn('admin mode failed', err); }
 game.hud.loading(false);
-const hotSession = validSession(hot.session, 0);
+const hotSession = sameSet(validSession(hot.session, 0));
 if (hotSession) { stored = null; resume(hotSession); }
 else if (CONFIG.startLevel) hook.startLevel(CONFIG.startLevel);
 else if (CONFIG.startMode === 'zen' || CONFIG.startMode === 'daily') hook.startLevel(CONFIG.startMode);

@@ -34,20 +34,24 @@ let best = null; for (const c of cells.values()) if (!best || c.n > best.n) best
 return best ? { x: best.x / best.n, y: best.y / best.n, r: 0.75, mess: true } : null;
 }
 howTo(l) {
-const g = this.game, has = (id) => !!g.toolAvailable(id), type = l.want || l.type, info = LESIONS[type] || LESIONS[l.type] || {};
+const g = this.game, has = (id) => !!g.toolAvailable(id), heat = has('compress') ? 'compress' : has('steamer') ? 'steamer' : null, type = l.want || l.type, info = LESIONS[type] || LESIONS[l.type] || {};
 let tool = 'fingers', move = 'ấn giữ lên nốt, miết nhẹ cho tới khi ra hết';
 if (l.mess) { tool = 'wipe'; move = 'vuốt qua lại chỗ bẩn này (hoặc bấm Xong luôn cũng được)'; }
 else if (g.scorer.leave(l)) return { tool: has('gel') ? 'gel' : null, text: has('gel') ? 'Mụn sẩn chưa chín: đừng nặn. Chọn Gel dịu → thoa lên cho bớt đỏ' : 'Mụn sẩn chưa chín: cứ để yên, đừng nặn nhé' };
 else if (type === 'filaments' || l.type === 'filaments') {
 if (has('strip')) { tool = 'strip'; move = 'chạm lên đám chấm để dán, chờ khô rồi kéo ngang'; } else move = 'ấn giữ lên đám chấm cho tới khi sợi trồi hết';
+} else if (type === 'cam') {
+if (has('vacuum')) { tool = 'vacuum'; move = 'áp đầu hút lên đám hạt và giữ'; } else if (has('sonic')) { tool = 'sonic'; move = 'rê qua rê lại trên đám hạt'; } else move = 'ấn giữ lên đám hạt cho tới khi trồi hết';
 } else {
 const sealed = !l.opened && !l.drained && (info.prep === 'lancet' || (l.t && l.t.needsOpen));
-if (sealed && l.t && l.t.needsOpen && (l.warmth || 0) < 0.25 && has('compress')) { tool = 'compress'; move = 'áp lên nốt vài giây cho mềm, rồi mới chích'; }
+if (sealed && l.t && l.t.needsOpen && (l.warmth || 0) < 0.25 && heat) { tool = heat; move = 'áp lên nốt vài giây cho mềm, rồi mới chích'; }
 else if (sealed && has('lancet')) { tool = 'lancet'; move = 'chạm nhanh lên nốt để mở đường, rồi bóp'; }
 else if (type === 'ingrown' && has('tweezers')) { tool = 'tweezers'; move = 'kẹp sợi lông rồi kéo ra từ từ'; }
-else if ((l.ripeness ?? 1) < 0.6 && has('compress')) { tool = 'compress'; move = 'áp lên nốt vài giây cho chín, rồi nặn'; }
+else if ((l.ripeness ?? 1) < 0.6 && heat) { tool = heat; move = 'áp lên nốt vài giây cho chín, rồi nặn'; }
 else if (g.toolId === 'extractor' && has('extractor') && (info.best || []).concat(info.ok || []).includes('extractor')) { tool = 'extractor'; move = 'đặt vòng thép lên nốt, ấn xuống rồi miết qua lại'; }
-else if (type === 'blackhead' || type === 'winer') move = 'ấn giữ lên nốt và nhấp nhịp cho nhân trồi ra';
+else if (['vacuum', 'sonic'].includes(g.toolId) && (info.best || []).concat(info.ok || []).includes(g.toolId)) { tool = g.toolId; move = tool === 'vacuum' ? 'áp đầu hút lên nốt và giữ' : 'rê qua rê lại trên nốt'; }
+else if (type === 'twin') move = 'nặn từng đầu một, xong đầu này thì bóp tiếp đầu kia';
+else if (type === 'blackhead' || type === 'winer' || type === 'amber') move = 'ấn giữ lên nốt và nhấp nhịp cho nhân trồi ra';
 }
 return { tool, text: g.toolId === tool ? cap(move) : `Chọn ${TOOLS[tool].name} → ${move}` };
 }

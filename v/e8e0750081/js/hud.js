@@ -9,7 +9,7 @@ constructor(game) {
 this.game = game;
 this.el = {
 hud: $('hud'), pct: $('cleanPct'), goalArc: $('goalArc'), goalLabel: $('goalLabel'), ml: $('ml'), chips: $('chips'), combo: $('combo'),
-tray: $('tray'), done: $('btnDone'), skip: $('btnSkip'), view: $('btnView'), gauge: $('gauge'), gaugeFill: $('gaugeFill'), gaugeBand: $('gaugeBand'), gaugeName: $('gaugeName'), fps: $('fps'), photo: $('photo'),
+tray: $('tray'), toolbox: $('toolbox'), done: $('btnDone'), skip: $('btnSkip'), view: $('btnView'), gauge: $('gauge'), gaugeFill: $('gaugeFill'), gaugeBand: $('gaugeBand'), gaugeName: $('gaugeName'), fps: $('fps'), photo: $('photo'),
 floaters: $('floaters'), toasts: $('toasts'), cue: $('cue'), coach: $('coach'), coachText: $('coachText'), coachStep: $('coachStep'), hand: $('hand'),
 title: $('title'), sheet: $('sheet'), card: $('sheetCard'), loading: $('loading'), loadingText: $('loadingText'), veil: $('veil'), banner: $('banner'),
 };
@@ -33,7 +33,7 @@ const t = ev.target;
 if (this.mode === 'title' && !this.sheets.length && (t === document.body || t === this.el.title || t === $('view')) && isFirstRun(game)) game.act.play();
 }, { passive: true });
 bus.on('toolChange', (e) => {
-this.refreshTray();
+this.boxOpen = false; this.refreshTray();
 const tip = TOOLS[e.id]?.tip, n = this.tipSeen[e.id] || 0;
 if (tip && n < 2 && game.playing && !game.tutorial?.active) { this.tipSeen[e.id] = n + 1; this.toast(tip, 'tip', 4200); }
 });
@@ -72,7 +72,8 @@ ev.preventDefault();
 fire(b);
 }, true);
 const sweep = (keep) => { for (const f of [...this.el.floaters.children]) if (f.dataset.lid !== keep && !f.classList.contains('bye')) { f.classList.add('bye'); setTimeout(() => f.remove(), 180); } };
-bus.on('grab', (e) => { if (e && e.lesion) sweep(String(e.lesion.id)); });
+bus.on('grab', (e) => { this.toolbox(false); if (this.chipsOpen) this.moreChips(); if (e && e.lesion) sweep(String(e.lesion.id)); });
+$('view').addEventListener('pointerdown', () => this.toolbox(false));
 bus.on('toolChange', () => { this.fgen = (this.fgen || 0) + 1; sweep(''); });
 document.addEventListener('input', (ev) => {
 const t = ev.target; if (!t.dataset || !t.dataset.setting) return;
@@ -90,7 +91,7 @@ else if (this.mode === 'play' && !this.sheets.length && ev.key >= '1' && ev.key 
 this.refreshTray();
 }
 setMode(mode) {
-this.mode = mode;
+this.mode = mode; this.boxOpen = this.chipsOpen = false;
 document.body.dataset.mode = mode;
 this.el.hud.hidden = mode !== 'play';
 this.el.title.hidden = mode !== 'title';
@@ -132,13 +133,31 @@ this.refreshTray();
 refresh() { this.refreshTray(); this.last.chips = ''; this.last.pct = -1; this.syncGoal(true); this.showCombo(this.game.session ? this.game.session.combo || 0 : 0, false); }
 refreshTray() {
 const g = this.game, tray = this.el.tray; if (!tray) return;
-const ids = TOOL_ORDER.filter(id => g.tools && g.tools[id] && g.toolAvailable(id));
-const sig = ids.join() + '|' + g.toolId + '|' + (this.coachState?.tool || '') + '|' + (this.cueTool || '') + '|' + (this.guideTool || '');
+const all = TOOL_ORDER.filter(id => g.tools && g.tools[id] && g.toolAvailable(id)), ids = this.trayIds(all), more = all.length > ids.length;
+const sig = all.join() + '|' + ids.join() + (this.boxOpen ? '+' : '') + '|' + g.toolId + '|' + (this.coachState?.tool || '') + '|' + (this.cueTool || '') + '|' + (this.guideTool || '');
 if (sig === this.last.tray) return; this.last.tray = sig;
-tray.innerHTML = ids.map(id => `<button data-act="tool" data-arg="${id}" class="${id === g.toolId ? 'on' : ''}${this.coachState?.tool === id || ((this.cueTool === id || this.guideTool === id) && id !== g.toolId) ? ' hint' : ''}" aria-label="${TOOLS[id].name}" aria-pressed="${id === g.toolId}">${ICON[id]}<span>${TOOLS[id].name}</span>${g.session?.borrowed.includes(id) ? '<em>mượn</em>' : ''}</button>`).join('');
-tray.classList.toggle('many', ids.length > 5); tray.classList.toggle('full', ids.length > 6);
+const btn = (id) => `<button data-act="tool" data-arg="${id}" class="${id === g.toolId ? 'on' : ''}${this.coachState?.tool === id || ((this.cueTool === id || this.guideTool === id) && id !== g.toolId) ? ' hint' : ''}" aria-label="${TOOLS[id].name}" aria-pressed="${id === g.toolId}">${ICON[id]}<span>${TOOLS[id].name}</span>${g.session?.borrowed.includes(id) ? '<em>mượn</em>' : ''}</button>`;
+tray.innerHTML = ids.map(btn).join('') + (more ? `<button data-act="toolbox" class="more${this.boxOpen ? ' open' : ''}" aria-expanded="${!!this.boxOpen}" aria-label="Tất cả dụng cụ">${ICON.grid}<span>Thêm</span></button>` : '');
+if (this.el.toolbox) { this.el.toolbox.hidden = !(this.boxOpen && more); this.el.toolbox.innerHTML = this.boxOpen && more ? all.map(btn).join('') : ''; }
+tray.classList.toggle('many', ids.length + more > 4);
 const on = tray.querySelector('.on'); if (on && on.scrollIntoView && ids.length > 5) { try { on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (_) { } }
 }
+trayIds(all) {
+if (all.length <= 5) return all;
+const g = this.game, counts = (g.spec && g.spec.counts) || {}, score = {}, add = (id, n) => { score[id] = (score[id] || 0) + n; };
+for (const t in counts) {
+const L = LESIONS[t]; if (!L || !counts[t]) continue;
+if (L.prep) add(L.prep, 6); if (L.w >= 2.5) add('compress', 5);
+L.best.forEach((id, i) => add(id, (3 - i) * (L.w || 1))); L.ok.forEach((id) => add(id, 0.3));
+}
+for (const id of g.session?.borrowed || []) add(id, 3);
+const fixed = ['fingers', 'wipe'], pick = all.filter(id => !fixed.includes(id)).sort((a, b) => (score[b] || 0) - (score[a] || 0)).slice(0, 3);
+const must = [g.toolId, this.coachState?.tool, this.cueTool, this.guideTool].filter(id => id && all.includes(id) && !fixed.includes(id));
+for (const id of must) if (!pick.includes(id)) { let i = pick.length - 1; while (i > 0 && must.includes(pick[i])) i--; pick[i] = id; }
+return all.filter(id => fixed.includes(id) || pick.includes(id));
+}
+toolbox(on = !this.boxOpen) { if (!!this.boxOpen === !!on) return; this.boxOpen = !!on; this.refreshTray(); }
+moreChips() { this.chipsOpen = !this.chipsOpen; this.last.chips = ''; this.syncGoal(); }
 syncGoal(force) {
 const g = this.game, s = g.session; if (!s || !g.scorer) return;
 const p = g.scorer.progress(), L = this.last, zen = s.mode === 'zen';
@@ -152,7 +171,8 @@ this.el.goalArc.style.strokeDashoffset = (100.5 * (1 - (zen ? 1 : pct / 100))).t
 const chips = LESION_ORDER.filter(t => p.left[t]).map(t => `${t}:${p.left[t]}`).join() + (p.allDone ? '|done' : '');
 if (chips !== L.chips) {
 L.chips = chips;
-const html = LESION_ORDER.filter(t => p.left[t]).map(t => `<button type="button" class="chip${LESIONS[t].leave ? ' leave' : ''}" data-act="where" data-arg="${t}" aria-label="${LESIONS[t].name}: còn ${p.left[t]}. Chạm để xem ở đâu và nặn thế nào"><i style="background:${LESIONS[t].dot}"></i>${LESIONS[t].short}<b>${LESIONS[t].leave ? 'để yên' : '×' + p.left[t]}</b></button>`).join('');
+const kinds = LESION_ORDER.filter(t => p.left[t]), cut = kinds.length > 3 && !this.chipsOpen;
+const html = (cut ? kinds.slice(0, 2) : kinds).map(t => `<button type="button" class="chip${LESIONS[t].leave ? ' leave' : ''}" data-act="where" data-arg="${t}" aria-label="${LESIONS[t].name}: còn ${p.left[t]}. Chạm để xem ở đâu và nặn thế nào"><i style="background:${LESIONS[t].dot}"></i>${LESIONS[t].short}<b>${LESIONS[t].leave ? 'để yên' : '×' + p.left[t]}</b></button>`).join('') + (cut ? `<button type="button" class="chip plus" data-act="moreChips" aria-label="Xem hết các loại còn lại">+${kinds.length - 2} loại</button>` : '');
 this.el.chips.innerHTML = p.allDone && !zen ? `<button type="button" class="chip ok" data-act="where" data-arg="mess">${ICON.check}Sạch mụn rồi!</button>` + html : html;
 if (this.bannerOn) this.placeBanner();
 }
@@ -274,7 +294,7 @@ if (this.quiet) { if (kind === 'ach') (this.heldToasts || (this.heldToasts = [])
 const cur = this.toastCur, q = this.tq;
 if ((cur && cur.text === text) || q.some(t => t.text === text)) return;
 q.push({ text, kind, ms });
-while (q.length > 3) { const i = q.findIndex(t => t.kind === 'tip'); q.splice(i >= 0 ? i : 0, 1); }
+while (q.length > 2) { const i = q.findIndex(t => t.kind === 'tip'); q.splice(i >= 0 ? i : 0, 1); }
 if (cur && !cur.leaving) { const left = Math.max(0, 1100 - (performance.now() - cur.at)); clearTimeout(cur.timer); cur.timer = setTimeout(cur.leave, left); }
 this.pumpToast();
 }
@@ -318,7 +338,7 @@ q.next = now + wait + 350; q.until = q.next + 1100;
 const show = () => {
 if (this.mode !== 'play' || this.quiet || gen !== (this.fgen || 0)) return;
 const g = this.game, R = g.renderer, host = this.el.floaters, W = R.cssW, H = R.cssH;
-while (host.children.length >= 5) host.firstElementChild.remove();
+while (host.children.length >= 3) host.firstElementChild.remove();
 let l = null, bd = 1e9;
 for (const x of g.lesions) { const d = Math.hypot(x.x - wx, x.y - wy); if (d < bd && d < x.r + 0.6) { bd = d; l = x; } }
 const k = l ? this.keepOut(l) : (() => { const s = R.worldToScreen(wx, wy); return { x: s.x, y: s.y, r: 46 }; })();

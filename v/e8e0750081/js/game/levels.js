@@ -1,7 +1,7 @@
 import { CONFIG, makeRng, clamp } from '../config.js';
-import { LESIONS, LESION_FALLBACK, CAMPAIGN, CLIENTS, ZONES, SKINS, todayKey } from './data.js';
+import { LESIONS, LESION_FALLBACK, CAMPAIGN, MAX_LEVEL, CLIENTS, ZONES, SKINS, todayKey } from './data.js';
 const hash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-const NEED_FOR = { milium: 'lancet', cyst: 'lancet', boil: 'lancet', ingrown: 'tweezers', filaments: 'strip', winer: 'extractor' };
+const NEED_FOR = { milium: 'lancet', cyst: 'lancet', boil: 'lancet', ingrown: 'tweezers', filaments: 'strip', winer: 'extractor', cheese: 'lancet' };
 function finish(spec) {
 const c = CLIENTS[spec.clientIndex % CLIENTS.length];
 const rng = makeRng(spec.seed ^ 0x51ed);
@@ -19,28 +19,21 @@ spec.par = Math.round(par);
 return spec;
 }
 export function campaignSpec(n) {
-n = Math.max(1, Math.floor(n));
+n = Math.min(MAX_LEVEL, Math.max(1, Math.floor(n)));
 const seed = 9000 + n * 7919;
-if (n <= CAMPAIGN.length) {
 const c = CAMPAIGN[n - 1];
-return finish({ mode: 'campaign', n, seed, clientIndex: c.client, zone: c.zone, counts: { ...c.counts }, needs: [...(c.needs || [])], tutorial: !!c.tutorial, tight: !!c.tight, boss: !!c.boss });
-}
-const rng = makeRng(seed), tier = n - CAMPAIGN.length, boss = n % 5 === 0;
-const zone = rng.pick(Object.keys(ZONES));
-const counts = randomCounts(rng, 7 + Math.min(7, Math.floor(tier / 2)), zone, null);
-if (boss) { counts.boil = 1; delete counts.winer; }
-return finish({ mode: 'campaign', n, seed, clientIndex: 3 + n * 5, zone, counts, needs: neededTools(counts), boss });
+return finish({ mode: 'campaign', n, title: c.t, seed, clientIndex: c.client, zone: c.zone, counts: { ...c.counts }, needs: [...(c.needs || [])], tutorial: !!c.tutorial, tight: !!c.tight, boss: !!c.boss });
 }
 export function dailySpec(key = todayKey()) {
 const seed = hash('nanda-' + key), rng = makeRng(seed);
 const zone = rng.pick(Object.keys(ZONES));
-const counts = randomCounts(rng, 9, zone, null);
+const counts = randomCounts(rng, 7, zone, null);
 return finish({ mode: 'daily', n: 0, date: key, seed, clientIndex: Math.floor(rng() * CLIENTS.length), zone, skin: rng.pick(Object.keys(SKINS)), counts, needs: neededTools(counts) });
 }
 export function zenSpec(seed, ownedTools) {
 const rng = makeRng(seed);
 const zone = rng.pick(Object.keys(ZONES));
-const counts = randomCounts(rng, 10, zone, ownedTools);
+const counts = randomCounts(rng, 8, zone, ownedTools);
 return finish({ mode: 'zen', n: 0, seed, clientIndex: Math.floor(rng() * CLIENTS.length), zone, skin: rng.pick(Object.keys(SKINS)), counts, needs: [] });
 }
 function neededTools(counts) {
@@ -51,13 +44,13 @@ return out;
 }
 function randomCounts(rng, budget, zone, owned) {
 const bag = {
-nose: { blackhead: 5, filaments: 2, whitehead: 3, milium: 1, pustule: 1 },
-cheek: { whitehead: 3, pustule: 3, blackhead: 2, papule: 1, cyst: 1, milium: 1 },
-forehead: { whitehead: 3, milium: 3, pustule: 2, blackhead: 2, papule: 1 },
-chin: { pustule: 3, cyst: 1.5, ingrown: 2.5, blackhead: 2, whitehead: 2, papule: 1 },
-back: { blackhead: 3, cyst: 2, pustule: 3, winer: 1, ingrown: 1, whitehead: 1 },
+nose: { blackhead: 4, filaments: 2, cam: 1.5, whitehead: 2, amber: 1.5, milium: 1, pustule: 1 },
+cheek: { whitehead: 2.5, pustule: 2.5, cam: 2, twin: 2, blackhead: 2, papule: 1, cyst: 1, volcano: 1, milium: 1 },
+forehead: { whitehead: 2.5, milium: 2.5, cam: 2, volcano: 1.5, pustule: 2, blackhead: 2, papule: 1 },
+chin: { pustule: 2.5, twin: 1.5, cyst: 1.5, ingrown: 2.5, blackhead: 2, whitehead: 2, papule: 1 },
+back: { blackhead: 2.5, cyst: 1.5, cheese: 1.5, pustule: 2, volcano: 1, winer: 1, ingrown: 1, whitehead: 1 },
 }[zone];
-const cost = { filaments: 3, cyst: 2.5, winer: 2, boil: 5 }, max = { filaments: 2, cyst: 2, winer: 1, papule: 3 };
+const cost = { filaments: 2.5, cam: 2.5, cyst: 2.5, cheese: 3, winer: 2, twin: 1.6, volcano: 1.8, amber: 1.4, boil: 5 }, max = { filaments: 1, cam: 2, cyst: 1, cheese: 1, winer: 1, papule: 2, volcano: 2, twin: 2, amber: 2, whitehead: 3, blackhead: 3, pustule: 3, milium: 3, ingrown: 3 };
 const types = Object.keys(bag).filter(t => !owned || !NEED_FOR[t] || NEED_FOR[t] === 'strip' || NEED_FOR[t] === 'extractor' || owned.includes(NEED_FOR[t]));
 const counts = {};
 let left = budget, guard = 0;
@@ -88,7 +81,7 @@ const { Lesions, Prim } = mods;
 const have = new Set(Lesions.lesionTypes ? Lesions.lesionTypes() : []);
 const zone = ZONES[spec.zone] || ZONES.cheek;
 const maxPrims = mods.maxPrims || 255;
-let b = spec.tight ? [-1.7, 1.7, -2.3, 2.1] : zone.bounds;
+let b = spec.tight ? [-2.3, 2.3, -3.1, 2.9] : [Math.max(-3.7, zone.bounds[0]), Math.min(3.7, zone.bounds[1]), zone.bounds[2], zone.bounds[3]];
 const perLesionRng = (k) => makeRng((spec.seed ^ Math.imul(k + 1, 2654435761)) >>> 0);
 if (typeof Lesions.generateLesions === 'function') {
 const n0 = ctx.deform.prims.length;
@@ -97,14 +90,14 @@ const types = {};
 for (const t in spec.counts) { const real = have.has(t) ? t : LESION_FALLBACK[t]; if (real && have.has(real)) types[real] = (types[real] || 0) + spec.counts[t]; }
 const hero = types.whitehead ? 'whitehead' : types.pustule ? 'pustule' : undefined;
 const all = Object.values(types).reduce((a, v) => a + v, 0); let des = null;
-for (const sizeScale of spec.tight ? [1.3, 1.1, 1] : [1.75, 1.6, 1.45, 1.3, 1.15, 1]) {
-des = Lesions.generateLesions(makeRng(spec.seed), { types: { ...types }, bounds: b, hero: spec.tight ? undefined : hero, boss: false, decor: 0, sizeScale, difficulty: clamp((spec.n || 6) / 14, 0, 1) });
+for (const sizeScale of spec.tight ? [2.1, 1.9, 1.6, 1.3, 1.1, 1] : [2.5, 2.25, 2, 1.8, 1.6, 1.45, 1.3, 1.15, 1]) {
+des = Lesions.generateLesions(makeRng(spec.seed), { inset: 0.72, types: { ...types }, bounds: b, hero: spec.tight ? undefined : hero, boss: false, decor: 0, sizeScale, difficulty: clamp((spec.n || 6) / 14, 0, 1) });
 if (!Array.isArray(des) || des.length >= all) break;
 }
 if (Array.isArray(des) && des.length && des.every(d => d && typeof d.type === 'string' && isFinite(d.x) && isFinite(d.y))) {
 const lesions = [], taken = [];
 des.forEach((d, k) => {
-const cost = d.type === 'filaments' ? 22 : d.type === 'boil' ? 6 : 3;
+const cost = d.type === 'filaments' || d.type === 'cam' ? 22 : d.type === 'boil' ? 6 : 3;
 if (ctx.deform.prims.length + cost > maxPrims - 2) return;
 const p0 = ctx.deform.prims.length;
 const l = Lesions.createLesion(d.type, ctx, lesions.length + 1, d.x, d.y, perLesionRng(k), d.opts);
@@ -118,7 +111,7 @@ return { lesions, via: 'generateLesions' };
 }
 const rng = makeRng(spec.seed), lesions = [], taken = [];
 const order = [];
-for (const t of ['boil', 'filaments', 'cyst', 'winer', 'pustule', 'whitehead', 'milium', 'ingrown', 'papule', 'blackhead']) {
+for (const t of ['boil', 'filaments', 'cam', 'cheese', 'cyst', 'twin', 'volcano', 'winer', 'amber', 'pustule', 'whitehead', 'milium', 'ingrown', 'papule', 'blackhead']) {
 for (let i = 0; i < (spec.counts[t] || 0); i++) order.push(t);
 }
 const place = (want, k) => {
@@ -132,7 +125,7 @@ taken.push({ x, y, f: 0.5 });
 }
 return;
 }
-const primCost = type === 'filaments' ? 19 : 2;
+const primCost = type === 'filaments' || type === 'cam' ? 21 : 2;
 if (ctx.deform.prims.length + primCost > maxPrims - 3) return;
 for (let tries = 0; tries < 300; tries++) {
 const hero = lesions.length === 0 ? 0.3 : (foot > 1 ? 0.65 : 1);

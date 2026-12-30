@@ -3,6 +3,7 @@ import './blackhead.js';
 import './filaments.js';
 import './milium.js';
 import './ingrown.js';
+import './extra.js';
 import { createLesion, lesionTypes, lesionCatalog, lesionClass } from './base.js';
 import { Prim } from '../deform.js';
 import { clamp, damp, smooth } from '../config.js';
@@ -56,6 +57,7 @@ const MIX = {
 whitehead: [5, 2.5], blackhead: [4, 3], pustule: [1, 2.5], papule: [0.6, 2.2], milium: [0.5, 2],
 filaments: [0.5, 1], ingrown: [0, 1.6], winer: [0, 1.1], cyst: [0, 1.8],
 };
+const MAX_SIZE = { boil: 1.45, filaments: 1.7, cam: 1.7, cyst: 1.75, cheese: 1.75, twin: 1.9, volcano: 1.9, winer: 2, amber: 2.2 };
 const MAX_PER = { filaments: 2, winer: 2, cyst: 3, boil: 1, ingrown: 3 };
 export function levelSpec(level = 1) {
 const d = clamp((level - 1) / 14, 0, 1);
@@ -85,13 +87,14 @@ counts[t] = (counts[t] || 0) + 1;
 }
 if (spec.boss && !counts.boil) counts.boil = 1;
 const out = [], taken = [];
+const inset = spec.inset ?? 0.4;
 const place = (type, bounds, opts) => {
 const cls = lesionClass(type); if (!cls) return null;
-const want = clamp(scale * (opts && opts.size || rng.range(0.9, 1.12)), 0.6, type === 'boil' || type === 'filaments' ? 1.2 : type === 'cyst' ? 1.45 : 2.0) * (type === 'blackhead' && scale > 1 ? 1.2 : 1);
+const want = clamp(scale * (opts && opts.size || rng.range(0.9, 1.12)), 0.6, MAX_SIZE[type] || 2.6) * (type === 'blackhead' && scale > 1 ? 1.15 : 1);
 for (let tries = 0; tries < 900; tries++) {
 const size = tries < 300 ? want : Math.min(want, want + (0.9 - want) * Math.min(1, (tries - 300) / 400)), f = cls.footprint * Math.max(1, size);
 const pad = tries > 200 ? 0.12 : 0.35;
-const x = rng.range(bounds[0] + f * 0.4, bounds[1] - f * 0.4), y = rng.range(bounds[2] + f * 0.4, bounds[3] - f * 0.4);
+const x = rng.range(bounds[0] + f * inset, bounds[1] - f * inset), y = rng.range(bounds[2] + f * 0.4, bounds[3] - f * 0.4);
 if (taken.some(t => Math.hypot(t.x - x, t.y - y) < t.f + f + pad)) continue;
 taken.push({ x, y, f });
 const des = { type, x, y, size, opts: Object.assign({ size }, opts) };
@@ -101,7 +104,7 @@ return des;
 return null;
 };
 const hero = spec.hero && counts[spec.hero] ? spec.hero : null;
-if (hero) { counts[hero]--; place(hero, [-0.9, 0.9, -1.0, 1.0]); }
+if (hero) { counts[hero]--; place(hero, spec.inset ? [-2.4, 2.4, -2.4, 2.4] : [-0.9, 0.9, -1.0, 1.0]); }
 const order = Object.keys(counts).sort((a, c) => (lesionClass(c) ? lesionClass(c).footprint : 0) - (lesionClass(a) ? lesionClass(a).footprint : 0));
 for (const t of order) for (let i = 0; i < counts[t]; i++) place(t, t === 'filaments' && i === 0 && !spec.bounds ? [-2.5, 2.5, -5.8, -2.6] : b);
 return out;

@@ -1,6 +1,6 @@
 import { coffeeHTML } from '../coffee.js';
 import { CONFIG } from '../config.js';
-import { LESIONS, LESION_ORDER, TOOLS, TOOL_ORDER, UPGRADES, GLOVES, LIGHTS, SKINS, TIPS, fmtMl, fmtInt, todayKey } from './data.js';
+import { LESIONS, LESION_ORDER, TOOLS, TOOL_ORDER, UPGRADES, GLOVES, LIGHTS, SKINS, TIPS, CAMPAIGN, MAX_LEVEL, fmtMl, fmtInt, todayKey } from './data.js';
 import { campaignSpec } from './levels.js';
 import { ICON } from './icons.js';
 import { achievementList, liveStreak } from './achieve.js';
@@ -13,7 +13,7 @@ const head = (title, sub = '', closable = true) => `<header class="sheet-head"><
 const chips = (counts) => LESION_ORDER.filter(t => counts[t]).map(t => `<span class="chip"><i style="background:${LESIONS[t].dot}"></i>${LESIONS[t].short}<b>×${counts[t]}</b></span>`).join('');
 export const isFirstRun = (game) => { const sv = game.save; return sv.level <= 1 && !(sv.tutorial && sv.tutorial.done) && !game.resumable && !(sv.book && sv.book.records && sv.book.records.pops > 0); };
 export function titleHTML(game) {
-const sv = game.save, spec = campaignSpec(sv.level), resume = game.resumable;
+const sv = game.save, all = sv.level > MAX_LEVEL, spec = campaignSpec(game.resumable && game.spec ? game.spec.n : sv.level), resume = game.resumable;
 const today = todayKey(), dailyDone = sv.daily.date === today, streak = liveStreak(sv);
 const ach = achievementList(sv), got = ach.filter(a => a.done).length;
 if (isFirstRun(game)) return `
@@ -40,10 +40,11 @@ return `
   <div class="t-bottom">
     <button class="next card" data-act="play">
       ${avatar(spec)}
-      <span class="who"><small>${resume ? 'Đang làm dở' : spec.boss ? 'Khách đặc biệt' : 'Khách số ' + spec.n}</small><b>${spec.client.name}</b><em>${spec.zoneName}</em></span>
+      <span class="who"><small>${resume ? 'Đang làm dở' : all ? 'Đã tiếp đủ 50 khách' : spec.boss ? 'Khách đặc biệt' : 'Khách số ' + spec.n}</small><b>${spec.client.name}</b><em>${spec.title} · ${spec.zoneName}</em></span>
       <span class="mix">${chips(resume && game.resumeCounts ? game.resumeCounts : spec.counts)}</span>
     </button>
-    <button class="cta" data-act="play">${ICON.play}<span>${resume ? 'Tiếp tục' : 'Bắt đầu'}</span></button>
+    <button class="lvbar" data-act="levels" style="--p:${Math.round(100 * Math.min(MAX_LEVEL, sv.level - 1) / MAX_LEVEL)}%"><i></i>${ICON.map}<b>Màn ${Math.min(MAX_LEVEL, sv.level)}/${MAX_LEVEL}</b><span>${ICON.star}${starSum(sv)}/${MAX_LEVEL * 3}</span><u>Chọn màn</u></button>
+    <button class="cta" data-act="play">${ICON.play}<span>${resume ? 'Tiếp tục' : all ? 'Chơi lại màn bất kỳ' : 'Bắt đầu'}</span></button>
     <nav class="modes">
       <button data-act="daily">${ICON.calendar}<span>Khách hôm nay</span>${game.dailyResumable ? '<em class="new">dở dang</em>' : dailyDone ? `<em class="done">${stars(sv.daily.stars, 'tiny')}</em>` : `<em class="new">${streak > 0 ? 'giữ chuỗi ' + streak : 'mới'}</em>`}</button>
       <button data-act="zen">${ICON.leaf}<span>${game.zenResumable ? 'Tiếp tục Zen' : 'Zen'}</span>${game.zenResumable ? '<em class="new">dở dang</em>' : ''}</button>
@@ -52,6 +53,13 @@ return `
     </nav>
     <p class="fine">Chỉ là game thôi nha. Mụn thật hãy để bác sĩ da liễu lo.</p>
   </div>`;
+}
+const starSum = (sv) => { let n = 0; for (let i = 1; i <= MAX_LEVEL; i++) n += Math.min(3, sv.stars[i] || 0); return n; };
+function levels(game) {
+const sv = game.save, open = CONFIG.admin ? MAX_LEVEL : sv.level;
+const cell = (c, i) => { const n = i + 1, on = n <= open, cur = n === sv.level; return `<button class="lv${cur ? ' cur' : ''}${c.boss ? ' boss' : ''}" data-act="level" data-arg="${n}" ${on ? '' : 'disabled'} aria-label="Màn ${n}: ${c.t}${on ? '' : ', chưa mở'}"><b>${n}</b>${on ? stars(sv.stars[n] || 0, 'tiny') : ICON.lock}</button>`; };
+return `${head('50 vị khách', sv.level > MAX_LEVEL ? 'Phá đảo rồi! Chơi lại màn nào cũng được.' : `Đang ở màn ${sv.level}: ${CAMPAIGN[sv.level - 1].t}`)}
+  <div class="sheet-body"><div class="lvgrid">${CAMPAIGN.map(cell).join('')}</div><p class="note">Màn viền đỏ là trùm. Chơi lại màn cũ để lấy thêm sao.</p></div>`;
 }
 function intro(game, { spec }) {
 const sv = game.save;
@@ -63,7 +71,7 @@ return `<li class="need ${own ? 'own' : ''}"><span class="ico">${ICON[id]}</span
 own ? `<span class="tag ok">${ICON.check}Có rồi</span>` : can ? `<button class="buy" data-act="buy" data-arg="tools:${id}">${coin(t.price)}</button>` : `<span class="tag">Cho mượn</span>`}</li>`;
 }).join('');
 const missing = needs.filter(id => !sv.owned.tools.includes(id));
-return `${head(spec.client.name, `${label} · ${spec.zoneName} · da ${(SKINS[spec.skin] || SKINS.light).name.toLowerCase()}`)}
+return `${head(spec.client.name, `${label}${spec.title ? ' · ' + spec.title : ''} · ${spec.zoneName}`)}
   <div class="sheet-body">
     <div class="quote">${avatar(spec, 'big')}<blockquote>“${spec.client.quote}”</blockquote></div>
     <div class="mixrow">${chips(spec.counts)}</div>
@@ -73,7 +81,7 @@ return `${head(spec.client.name, `${label} · ${spec.zoneName} · da ${(SKINS[sp
   <footer class="sheet-foot"><button class="cta" data-act="begin">${ICON.play}<span>Vào việc</span></button></footer>`;
 }
 function result(game, { res, spec, shot, before, after, streak }) {
-const mood = res.idle ? 'Chưa nặn nốt nào…' : !res.allDone ? 'Khách về sớm…' : res.legend && res.stars >= 3 && res.clean >= 97 ? 'Huyền thoại phòng khám!' : res.stars >= 3 ? 'Khách mê tít!' : res.stars === 2 ? 'Khách hài lòng' : 'Tạm ổn thôi';
+const mood = res.allDone50 ? 'Phá đảo 50 khách!' : res.idle ? 'Chưa nặn nốt nào…' : !res.allDone ? 'Khách về sớm…' : res.legend && res.stars >= 3 && res.clean >= 97 ? 'Huyền thoại phòng khám!' : res.stars >= 3 ? 'Khách mê tít!' : res.stars === 2 ? 'Khách hài lòng' : 'Tạm ổn thôi';
 const g = res.grades, perfect = Math.max(0, (g.perfect || 0) - (res.legend || 0)), great = Math.max(0, (g.great || 0) - (res.super || 0));
 const gradeLine = [['legend', 'Huyền thoại', res.legend || 0], ['perfect', 'Hoàn hảo', perfect], ['super', 'Đã quá', res.super || 0], ['great', 'Ngon', great], ['ok', 'Tạm được', g.ok], ['sloppy', 'Ẩu', g.sloppy]]
 .filter(r => r[2]).map(([k, n, c]) => `<span class="g ${k}">${n} <b>×${c}</b></span>`).join('');
@@ -105,7 +113,7 @@ return `${head(mood, `${spec.client.name} · ${spec.zoneName}`, false)}
   </div>
   <footer class="sheet-foot">
     <div class="payout"><span>Tiền công</span><span class="coin">${ICON.coin}<b>+<u data-count="${res.coins}" data-fmt="int" data-delay="650" data-dur="750">0</u></b></span></div>
-    <button class="cta" data-act="${next ? 'next' : spec.mode === 'campaign' ? 'restart' : 'home'}">${ICON.play}<span>${next ? 'Khách tiếp theo' : spec.mode === 'campaign' ? 'Làm lại ca này' : 'Về trang chủ'}</span></button>
+    <button class="cta" data-act="${next ? 'next' : spec.mode === 'campaign' ? 'restart' : 'home'}">${ICON.play}<span>${next ? (spec.n >= MAX_LEVEL ? 'Xem lại 50 khách' : 'Khách tiếp theo') : spec.mode === 'campaign' ? 'Làm lại ca này' : 'Về trang chủ'}</span></button>
     <div class="row">
       ${next || spec.mode !== 'campaign' ? `<button class="btn" data-act="restart">${ICON.redo}<span>Làm lại</span></button>` : ''}
       <button class="btn" data-act="shop">${ICON.cart}<span>Cửa hàng</span></button>
@@ -128,10 +136,11 @@ return `${head(inGame ? 'Tạm dừng' : 'Cài đặt', inGame && game.spec ? `$
       <button class="xbtn" data-act="asmr" data-arg="on">${ICON.ear}<span><b>Chế độ ASMR</b><small>Ẩn hết giao diện, tiếng ướt át hơn</small></span></button>
       <button class="xbtn" data-act="photo">${ICON.camera}<span><b>Máy ảnh</b><small>Chụp một tấm để khoe</small></span></button>
     </div>` : ''}
-    <div class="field"><span>Chế độ admin<small>${CONFIG.admin ? 'Đang bật. Tắt để về tiến trình thật' : 'Chơi thử màn bất kỳ, không ảnh hưởng tiến trình'}</small></span><button class="btn" data-act="admin">${CONFIG.admin ? 'Tắt' : 'Bật'}</button></div>
+    <div class="field"><span>Chế độ admin<small>${CONFIG.admin ? 'Đang bật, lần sau mở vẫn giữ. Tắt để về tiến trình thật' : 'Chơi thử màn bất kỳ, không ảnh hưởng tiến trình'}</small></span><button class="btn" data-act="admin">${CONFIG.admin ? 'Tắt' : 'Bật'}</button></div>
     ${toggle('muted', 'Tắt tiếng', st.muted, isIOS ? 'Không nghe gì? Tắt chế độ im lặng của máy' + (navigator.audioSession ? ', hoặc bật chế độ ASMR trong lúc nặn' : '') : '')}
     ${slider('master', 'Âm lượng chung', st.master)}
     ${slider('sfx', 'Tiếng nặn (ASMR)', st.sfx)}
+    ${slider('voice', 'Tiếng khách nói', st.voice)}
     ${slider('ui', 'Tiếng giao diện', st.ui)}
     ${toggle('music', 'Nhạc nền spa', st.music, 'Vài nốt nhạc êm, thưa thớt')}
     ${toggle('ambience', 'Tiếng nước nhỏ giọt', st.ambience)}
@@ -219,4 +228,4 @@ return `${head('Sổ tay mụn', `Đã gặp ${seen}/${LESION_ORDER.length} lo�
     <ul class="entries">${tiles}</ul>
   </div>`;
 }
-export const SCREENS = { intro, result, pause, shop, book, ach, coffee: () => coffeeHTML(head) };
+export const SCREENS = { levels, intro, result, pause, shop, book, ach, coffee: () => coffeeHTML(head) };
