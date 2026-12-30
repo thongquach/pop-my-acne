@@ -32,6 +32,7 @@ import { campaignSpec, dailySpec, zenSpec, buildLevel, frameLesions } from './ga
 import { Scorer, newSession } from './game/score.js';
 import { Tutorial } from './game/tutorial.js';
 import * as C from './game/compat.js';
+import { initAdmin } from './admin.js';
 
 const canvas = document.getElementById('view');
 const STEP = 1 / 60;
@@ -436,7 +437,7 @@ function boot(hot) {
       openIntro(campaignSpec(save.level));
     }
   }
-  try { window.claude?.hot?.snapshot?.(() => ({ save, session: snapshot() })); } catch (_) { /* host without hot reload */ }
+  try { window.claude?.hot?.snapshot?.(() => (CONFIG.admin ? { save: game.realSave, session: null } : { save, session: snapshot() })); } catch (_) { /* host without hot reload */ }
   window.addEventListener('pagehide', () => { commitSession(); game.persist(); saveSession(); });
 
   // ---------------------------------------------------------------- actions (everything the UI can do)
@@ -700,6 +701,8 @@ function boot(hot) {
   };
   try { Tools.installDebugHooks?.(game, hook); } catch (_) { /* optional helpers */ }
   window.__game = hook;
+
+  try { initAdmin(game, hook); } catch (err) { console.warn('admin mode failed', err); }
 
   // ---------------------------------------------------------------- first screen
   game.hud.loading(false);
