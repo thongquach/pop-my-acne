@@ -141,8 +141,8 @@ function pause(game, { inGame }) {
     ${slider('master', 'Âm lượng chung', st.master)}
     ${slider('sfx', 'Tiếng nặn (ASMR)', st.sfx)}
     ${slider('ui', 'Tiếng giao diện', st.ui)}
-    ${toggle('music', 'Nhạc nền spa', st.music, 'Tiếng đệm êm êm cho dễ tập trung')}
-    ${toggle('ambience', 'Tiếng phòng khám', st.ambience)}
+    ${toggle('music', 'Nhạc nền spa', st.music, 'Vài nốt nhạc êm, thưa thớt')}
+    ${toggle('ambience', 'Tiếng nước nhỏ giọt', st.ambience)}
     ${wslider('hapticsLevel', 'Độ rung', st.hapticsLevel, HAPTIC_WORDS, canVibe ? 'rung theo từng cú nặn' : 'máy này không rung được: thay bằng tiếng “thụp” trầm')}
     ${wslider('goreLevel', 'Mức độ ghê', st.goreLevel, GORE_WORDS, 'máu và màu sắc')}
     <div class="field col presets">${seg('gore', st.gore, [['mild', 'Nhẹ nhàng'], ['normal', 'Vừa phải'], ['max', 'Tới bến']])}</div>

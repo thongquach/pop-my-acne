@@ -78,15 +78,10 @@ const NOISE_VOICES = 22, OSC_VOICES = 14;
 const STORE = 'nanda.audio.v1';
 const PENT = [0, 2, 4, 7, 9];
 const VISC = { pus: 0.72, serum: 0.18, blood: 0.34, sebum: 1, cheese: 0.9, oil: 0.3, water: 0.05, clear: 0.15 };
-// generative pad: 4-note voicings (Hz), calm D-major colours
-const CHORDS = [
-  146.83, 220.0, 329.63, 369.99,
-  123.47, 185.0, 293.66, 440.0,
-  98.0, 146.83, 246.94, 369.99,
-  110.0, 164.81, 277.18, 369.99,
-  164.81, 246.94, 293.66, 369.99,
-];
-const BELLS = [587.33, 659.26, 739.99, 880.0, 987.77, 1174.66, 1318.5];
+// music: single soft plucked notes (D major pentatonic) with silence between the phrases. RULE: nothing in the background
+// may sound continuously. The old held pad and room tone read as a fridge / motor hum on phone speakers.
+const NOTES = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.26, 739.99, 880.0];
+const ROOTS = [146.83, 196.0, 220.0, 246.94];
 
 // event name -> handler key
 const ALIAS = {
@@ -135,7 +130,7 @@ export class AudioEngine {
     this.stats = { grains: 0, steals: 0, dropped: 0, errors: 0 };
     this._k = 1; this._fm = 1; this.left = 1; this._peelEndAt = 0; this._stripN = 0; this._last = 0; this._lim = Object.create(null); this._routes = new Map();
     this._cSq = 0; this._cCreak = 0; this._cWob = 0; this._wormPh = 0; this._cPeel = 0; this._cSteam = 1; this._cGlug = 1;
-    this._padT = 0; this._padChord = 0; this._bellT = 3; this._padPhase = R() * 10; this._pad = null;
+    this._noteT = 1.5; this._noteN = 5; this._noteI = 4; this._pluckI = 0; this._dropT = 6; this._cBeat = 0; this._padPhase = R() * 10;
     this._peelLive = false; this._peelProg = 0; this._game = null; this.project = null; this._gestureBound = false;
     this.wet = 1; this.asmr = false; this.hap = 0.7; this._cThup = 0; this._noVibe = !(typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function');
     this._load();
@@ -306,7 +301,16 @@ export class AudioEngine {
       lp.connect(merge, 0, i & 1);
     }
     merge.connect(ret); ret.connect(this.sfxVol);
-    this.musIn.connect(send);
+    // music and water drops get their own long, soft, dark tail (the tiny room above rings metallic on held notes)
+    const ir = ctx.createBuffer(2, Math.floor(sr * 2.4), sr);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c); let y = 0;
+      for (let i = 0; i < d.length; i++) { const u = i / sr, a = 0.5 * Math.exp(-u * 1.5) + 0.04; y += a * ((R() * 2 - 1) - y); d[i] = y * Math.exp(-u * 2.6) * Math.min(1, u / 0.025); }
+    }
+    const hall = ctx.createConvolver(), hallIn = G(0.5); hall.buffer = ir;
+    this.musIn.connect(hallIn); hallIn.connect(hall); hall.connect(this.musVol);
+    const poolV = ctx.createConvolver(), poolIn = G(0.6); poolV.buffer = ir;
+    this.ambIn.connect(poolIn); poolIn.connect(poolV); poolV.connect(this.ambVol);
 
     // ---- one-shot pools (persistent nodes, re-triggered by automation: no per-sound node garbage)
     this.nv = []; this.ov = [];
@@ -342,7 +346,8 @@ export class AudioEngine {
     lfo.connect(lfoG); lfoG.connect(saw.frequency); lfo.start();
     const breath = ctx.createBufferSource(); breath.buffer = this.bufPink; breath.loop = true; const breathG = G(0.5);
     breath.connect(breathG); breathG.connect(gbp); breath.start(0, R());
-    saw.connect(glp); glp.connect(gbp); gbp.connect(gg); gg.connect(b.gSq.node); saw.start();
+    const sawG = G(0.3); saw.connect(glp); glp.connect(sawG); sawG.connect(gbp);     // mostly breathy skin, little tone: a loud saw here was a motor
+    gbp.connect(gg); gg.connect(b.gSq.node); saw.start();
     b.groan = { G: C(gg.gain, 0, 0.0015), Fo: C(saw.frequency, 48, 0.4), Lp: C(glp.frequency, 160, 3), Bp: C(gbp.frequency, 300, 4), Q: C(gbp.Q, 3.2, 0.1), Vib: C(lfoG.gain, 0, 0.1), Vr: C(lfo.frequency, 5.3, 0.1) };
     // ooze: two wandering formants under the squelch grains
     b.gFlow = group();
@@ -364,21 +369,21 @@ export class AudioEngine {
     b.peelP.f.gain.value = 9;
     b.peelN = bed(this.bufWhite, 'bandpass', 2600, 0.8, b.gPeel.node);
     b.peelT = bed(this.bufCrkSparse, 'bandpass', 950, 2.5, b.gPeel.node, 1.6);
-    // unease while the patient hurts: a quiet minor-second cluster; taut hair: a thin rising squeak
-    const ache = G(0), acheLp = F('lowpass', 700, 0.5); acheLp.connect(ache); ache.connect(this.sfxIn);
-    for (const f of [220, 233.08]) { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(acheLp); o.start(); }
-    b.ache = { G: C(ache.gain, 0, 0.001) };
+    // taut hair: a thin rising squeak
     const ho = ctx.createOscillator(), hg = G(0); ho.type = 'triangle'; ho.frequency.value = 700; ho.connect(hg); hg.connect(b.gSq.node); ho.start();
     b.hair = { G: C(hg.gain, 0, 0.001), Fo: C(ho.frequency, 700, 3) };
     // steam
     b.steam = bed(this.bufWhite, 'bandpass', 4200, 0.5, this.sfxIn);
     b.steamLo = bed(this.bufPink, 'bandpass', 900, 0.4, this.sfxIn);
-    // ambience: barely-there room tone (gives the close-mic'd sounds a floor to sit on)
-    b.room = bed(this.bufPink, 'lowpass', 420, 0.5, this.ambIn); b.room.g.gain.value = 0.016; b.room.G.v = 0.016;
-    b.airBed = bed(this.bufWhite, 'bandpass', 6500, 0.3, this.ambIn); b.airBed.g.gain.value = 0.001; b.airBed.G.v = 0.001;
-    // music bells (two voices on the music bus)
-    this.bell = [];
-    for (let i = 0; i < 2; i++) { const o = ctx.createOscillator(), g = G(0), p = P(); o.connect(g); g.connect(p); p.connect(this.musIn); o.start(); this.bell.push({ o, g, p }); }
+    // plucked notes: fundamental + a soft octave that fades first (persistent oscillators, re-triggered)
+    this.pluck = [];
+    for (let i = 0; i < 5; i++) {
+      const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g1 = G(0), g2 = G(0), p = P();
+      o1.connect(g1); o2.connect(g2); g1.connect(p); g2.connect(p); p.connect(this.musIn); o1.start(); o2.start();
+      this.pluck.push({ o1, o2, g1, g2, p });
+    }
+    const dO = ctx.createOscillator(), dG = G(0), dP = P(); dO.connect(dG); dG.connect(dP); dP.connect(this.ambIn); dO.start();
+    this.dropV = { o: dO, g: dG, p: dP };
     this.Cslow = C(this.slowLP.frequency, 20000, 100);
     this._last = ctx.currentTime;
     this._applyVolumes(0.02);
@@ -387,26 +392,14 @@ export class AudioEngine {
     this.ambVol.gain.value = this.ambienceOn ? this.vol.ambience * this.vol.ambience : 0;
     this.musVol.gain.value = this.musicOn && !this.asmr ? this.vol.music * this.vol.music : 0;
   }
-  _buildPad() {
-    const ctx = this.ctx; if (!ctx || this._pad) return;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300; lp.Q.value = 0.4;
-    const out = ctx.createGain(); out.gain.value = 0; lp.connect(out); out.connect(this.musIn);
-    const voices = [];
-    for (let i = 0; i < 4; i++) {
-      const g = ctx.createGain(); g.gain.value = 0; g.connect(lp);
-      const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
-      o1.type = i < 2 ? 'triangle' : 'sine'; o2.type = 'sine';
-      const f = CHORDS[i]; o1.frequency.value = f; o2.frequency.value = f; o1.detune.value = -5; o2.detune.value = 6;
-      o1.connect(g); o2.connect(g); o1.start(); o2.start();
-      voices.push({ o1, o2, g, G: { p: g.gain, v: 0, e: 0.002 } });
-    }
-    this._pad = { lp, out, voices };
-    out.gain.setTargetAtTime(1, ctx.currentTime, 2.5);
-    this._padT = rr(9, 13); this._padChord = 0;
-  }
-  _killPad() {
-    const pad = this._pad; if (!pad) return; this._pad = null;
-    try { const now = this.ctx.currentTime; pad.out.gain.setTargetAtTime(0, now, 0.3); for (const v of pad.voices) { v.o1.stop(now + 2); v.o2.stop(now + 2); } } catch (_) { /* */ }
+  /** one soft music note: quick felt attack, long natural fade to silence */
+  _note(f, peak, tau, pan, when) {
+    const v = this.pluck[this._pluckI = (this._pluckI + 1) % this.pluck.length], t0 = this.ctx.currentTime + 0.02 + (when || 0);
+    for (const g of [v.g1.gain, v.g2.gain]) { g.cancelScheduledValues(t0 - 0.015); g.setTargetAtTime(0, t0 - 0.015, 0.004); }
+    v.o1.frequency.setValueAtTime(f, t0); v.o2.frequency.setValueAtTime(f * 2.001, t0);
+    v.g1.gain.setTargetAtTime(peak, t0, 0.008); v.g1.gain.setTargetAtTime(0, t0 + 0.03, tau);
+    v.g2.gain.setTargetAtTime(peak * 0.22, t0, 0.005); v.g2.gain.setTargetAtTime(0, t0 + 0.02, tau * 0.3);
+    if (this._hasPan) v.p.pan.setValueAtTime(clamp(pan, -1, 1), t0);
   }
 
   // ------------------------------------------------------------------ primitives
@@ -1175,9 +1168,12 @@ export class AudioEngine {
       this._peelLive = true;
     } else if (this._peelLive) { this._peelLive = false; this._cPeel = 0.3; }
 
-    // ---- pain (unease) and hair tension
+    // ---- pain and hair tension
     const pn = t.pain, hr = t.hair;
-    this._set(b.ache.G, pn > 0.03 ? pn * 0.05 * (0.75 + 0.25 * Math.sin(this._padPhase * 9)) : 0, now, 0.08);
+    if (pn > 0.12) {                                                              // a soft heartbeat that quickens with the pain
+      this._cBeat -= adt * (1.1 + 0.9 * pn);
+      if (this._cBeat < 0) { this._cBeat += 1; const a = 0.05 + 0.09 * pn; this._o(0, 'sine', 210, 105, a, 0.008, 0.11, 0); this._o(0.2, 'sine', 180, 95, a * 0.7, 0.008, 0.12, 0); }
+    } else this._cBeat = 0;
     this._set(b.hair.G, hr > 0.03 ? hr * hr * 0.05 * (0.6 + 0.4 * R()) : 0, now, 0.03);
     this._set(b.hair.Fo, (620 + 1100 * hr + 40 * R()) * pm, now, 0.05);
     if (hr > 0.35 && R() < adt * (2 + 14 * hr)) { const f = rr(1800, 3200); this._n(0, 'bandpass', f, f * 1.2, 12, 0.03 + 0.05 * hr, 0.002, 0.02, this._pan.sq); }
@@ -1194,26 +1190,31 @@ export class AudioEngine {
       if (this._cSteam < 0) { this._cSteam = rr(0.4, 1.6); const f = rr(260, 520); this._o(0, 'sine', f, f * rr(1.5, 2.2), 0.03 + 0.03 * st, 0.006, 0.05, rr(-0.5, 0.5)); if (R() < 0.4) this._n(0, 'highpass', 5000, 7000, 0.5, 0.03, 0.02, 0.15, rr(-0.5, 0.5)); }
     }
 
-    // ---- generative pad ("spa")
-    if (this.musicOn && this.vol.music > 0.001) {
-      if (!this._pad) this._buildPad();
-      const pad = this._pad, ph = this._padPhase;
-      this._padT -= adt;
-      if (this._padT < 0) {
-        this._padT = rr(9, 14);
-        let nx = Math.floor(R() * (CHORDS.length / 4)); if (nx === this._padChord) nx = (nx + 1) % (CHORDS.length / 4);
-        this._padChord = nx;
-        for (let i = 0; i < 4; i++) { const f = CHORDS[nx * 4 + i], v = pad.voices[i]; v.o1.frequency.setTargetAtTime(f, now, 0.9 + 0.3 * i); v.o2.frequency.setTargetAtTime(f, now, 1.2 + 0.3 * i); }
+    // ---- music ("spa"): short phrases of plucked notes, then real silence
+    if (this.musicOn && !this.asmr && this.vol.music > 0.001) {
+      this._noteT -= adt;
+      if (this._noteT < 0) {
+        if (this._noteN <= 0) this._noteN = 3 + ((R() * 4) | 0);
+        const first = !this._phrase; this._phrase = true;
+        const step = 1 + ((R() * 2) | 0), up = R() < (this._noteI > 5 ? 0.3 : this._noteI < 3 ? 0.7 : 0.5);
+        this._noteI = clamp(this._noteI + (up ? step : -step), 0, NOTES.length - 1);
+        this._note(NOTES[this._noteI], rr(0.13, 0.19), rr(0.5, 0.75), rr(-0.35, 0.35), 0);
+        if (first) this._note(ROOTS[(R() * ROOTS.length) | 0], 0.13, 0.9, 0, 0.01);
+        this._noteN--;
+        if (this._noteN <= 0) { this._noteT = rr(4.5, 8); this._phrase = false; } else this._noteT = rr(0.9, 1.9);
       }
-      for (let i = 0; i < 4; i++) this._set(pad.voices[i].G, (i < 2 ? 0.05 : 0.036) * (0.62 + 0.38 * Math.sin(ph * (0.11 + 0.037 * i) + i * 1.7)), now, 0.4);
-      this._bellT -= adt;
-      if (this._bellT < 0) {
-        this._bellT = rr(3.5, 9);
-        const v = this.bell[(Math.random() * 2) | 0], f = BELLS[(R() * BELLS.length) | 0], t0 = now + 0.01;
-        v.o.frequency.setValueAtTime(f, t0); v.g.gain.cancelScheduledValues(t0); v.g.gain.setTargetAtTime(rr(0.02, 0.045), t0, 0.006); v.g.gain.setTargetAtTime(0, t0 + 0.03, 0.9);
-        if (this._hasPan) v.p.pan.setValueAtTime(rr(-0.6, 0.6), t0);
+    }
+    // ---- ambience: now and then a single drop of water in a quiet tiled room
+    if (this.ambienceOn && this.vol.ambience > 0.001) {
+      this._dropT -= adt;
+      if (this._dropT < 0) {
+        this._dropT = rr(7, 16);
+        const v = this.dropV, t0 = now + 0.01, f = rr(620, 980);
+        v.o.frequency.cancelScheduledValues(t0); v.o.frequency.setValueAtTime(f, t0); v.o.frequency.exponentialRampToValueAtTime(f * 1.7, t0 + 0.06);
+        v.g.gain.cancelScheduledValues(t0); v.g.gain.setTargetAtTime(0.045, t0, 0.003); v.g.gain.setTargetAtTime(0, t0 + 0.012, 0.022);
+        if (this._hasPan) v.p.pan.setValueAtTime(rr(-0.7, 0.7), t0);
       }
-    } else if (this._pad) this._killPad();
+    }
 
     // ---- targets fall away unless the simulation keeps refreshing them
     const d = Math.exp(-adt * 9), d2 = Math.exp(-adt * 6);
